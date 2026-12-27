@@ -1,0 +1,9 @@
+# Uniden firmware is copyrighted: never commit it
+*.bin
+firmware/
+
+*.elf
+*.wasm
+l.ld
+syms.json
+__pycache__/

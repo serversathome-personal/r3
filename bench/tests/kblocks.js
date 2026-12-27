@@ -1,0 +1,14 @@
+const {R3,open,shot,save}=require('./lib.js'); const {pass,M}=require('./drive.js'); const F='s3'; let bad=0; const ok=(c,t)=>{ console.log(c?'ok  ':'FAIL',t); if(!c)bad++; };
+const BL=[[24050,24079],[24158,24165],[24171,24180],[24181,24193],[24205,24219],[24220,24250]];
+const see=(b,f,level,band='K')=>{ b.sig=null; for(let i=0,q=0;i<400&&q<6;i++){ b.run(100); q=b.ui.r8(0x20000029)?0:q+1; } b.sig={band,freq:f,level}; b.run(900); let act=0,mut=0,n=0; for(let i=0;i<6000;i++){ b.tick(); if(b.ui.r8(0x20000029))act=1; if(b.ui.r8(0x20000514))mut=1; } b.sig=null; return !act?'none':mut?'muted':'alert'; };
+(async()=>{ const b=await open(F); b.ipt={ui:900,gps:900}; b.pos.v=0; b.run(16000); const it=()=>b.ui.r8(0x200004fc), tap=(p,w=350)=>{ b.press(1<<p); b.run(120); b.press(0); b.run(w); };
+ const setk=m=>b.ui.w32(0x20000e84,0x2a500000+m);
+ /* stock blocks off so only ours act */ for(const a of [0x1d,0,0])0; const stockoff=()=>{ for(let a=0x2000050b;a<=0x20000513;a++)b.ui.w8(a,1); }; stockoff();
+ let r=''; for(const [m,want3,want5] of [[0,'alert','alert'],[1,'none','none'],[2,'none','alert'],[3,'muted','muted']]){ setk(0x555*m); let w=[]; for(const [lo,hi] of BL)for(const f of [lo,hi]){ const x=see(b,f,3),y=see(b,f,5); if(x!==want3||y!==want5)w.push([f,x,y].join()); } ok(!w.length,`mode ${['Off','On','Weak','Mute'][m]}: 3 bars ${want3}, 5 bars ${want5} at both edges of all six blocks ${w.join(' ')}`); }
+ setk(0x555); let w=[]; for(const f of [24123,24124,24125,24150,24100,24090,24144,24157,24166,24168,24170,24194,24199,24204]) if(see(b,f,3)!=='alert')w.push(f); ok(!w.length,'all ten On leaves Uniden blk1-3 ranges and 24.125/24.150 alone '+w);
+ { const p=see(b,34700,3,'Ka'),q=see(b,10525,3,'X'); ok(p==='alert'&&q==='alert','X and Ka unaffected '+p+' '+q); } ok(see(b,24125,3,'MRCD')==='alert','MRCD unaffected with every block On');
+ for(let i=0;i<6;i++){ setk(1<<(2*i)); w=[]; for(const j of [i,(i+1)%6,(i+5)%6]){ const x=see(b,BL[j][0],3); if((x==='none')!==(i===j))w.push(j+4); } if(w.length)ok(0,'block '+(i+4)+' leaks to '+w); } ok(1,'each block acts alone');
+ /* set through the menu, power cut, still there */
+ setk(0); tap(4,1500); for(let i=0;i<100&&it()!==76;i++)tap(5,200); tap(4,500);tap(4,500);tap(4,500); for(let i=0;i<4&&it()!==75;i++)tap(3,200); tap(4,500); const v=b.ui.r32(0x20000e84); b.power(); b.run(16000); see(b,24160,3); ok(b.ui.r32(0x20000e84)===v&&v===0x2a50000d,'menu choice survives a power cut '+v.toString(16)); stockoff(); ok(see(b,24160,5)==='muted'&&see(b,24060,5)==='none','and still acts after restart');
+ tap(4,1500); for(let i=0;i<100&&it()!==76;i++)tap(5,200); for(let i=0;i<301;i++)tap(4,60); b.run(3000); const v2=b.ui.r32(0x20000e84); b.power(); b.run(16000); see(b,24160,3); ok(b.ui.r32(0x20000e84)===v2,'300 more changes: settings page wraps cleanly '+v2.toString(16));
+ b.err&&ok(0,JSON.stringify(b.err)); console.log('restarts',b.restarts||0,'stack',b.ui.e.g_spmin().toString(16),'bad',bad); })();

@@ -1,0 +1,9 @@
+const {prep,pass,M,shot,save}=require('./drive.js'); const K=[{y:0,band:'K',freq:24150,range:350}]; const near=r=>r?Math.max(...r.map(x=>x.locks)):'stop'; const st=b=>b.gps.r16(0x2000003c);
+const tap=(b,p,w=300)=>{ b.press(1<<p); b.run(120); b.press(0); b.run(w); }; const goto=(b,i)=>{ tap(b,4,1500); for(let k=0;k<100&&b.ui.r8(0x200004fc)!==i;k++)tap(b,5,180); return b.ui.r8(0x200004fc)===i; };
+const T={ async learn(){ const b=await prep('s3'); const L=[]; for(let d=0;d<4;d++)L.push(near(pass(b,d,K))); console.log('learns by day',L.join(' '),b.err); b.pos.v=0;
+   /* press Menu on every K block entry: lockouts must survive */ const n=st(b); goto(b,75); for(let i=75;i<=80;i++){ for(let k=0;k<4;k++)tap(b,4,300); tap(b,5,250); } b.run(14000); console.log('lockouts before/after 40 K block presses',n,st(b),'near',near(pass(b,4,K)));
+   goto(b,74); shot(b,'74'); tap(b,4,9000); shot(b,'after'); b.run(8000); console.log('Delete All Auto: near',near(pass(b,5,K)),near(pass(b,6,K)),b.err); },
+ async manual(){ const b=await prep('s3'); pass(b,0,K,(b,y)=>{ if(y===0)for(let i=0;i<2;i++){ b.press(2); b.run(150); b.press(0); b.run(600); } }); console.log('hand lockout near',near(pass(b,1,K))); b.pos.v=0; goto(b,74); tap(b,4,9000); b.run(8000); console.log('after Delete All Auto, hand lockout near',near(pass(b,2,K))); b.power(); b.run(16000); console.log('after power cut',near(pass(b,3,K)));
+   /* muted-by-block signal is not learned */ const c=await prep('s3'); c.ui.w32(0x20000e84,0x2a500000|0xfff); const L=[]; for(let d=0;d<5;d++)L.push(near(pass(c,d,K))); console.log('24.150 with all six blocks on Mute still learns, by day',L.join(' '),'',c.err);
+   /* factory reset */ const e=c; e.pos.v=0; const w=e.ui.r32(0x20000e84); goto(e,71); shot(e,'71'); goto(e,72); for(const i of [68,70,71,72,73]){ } console.log('kset',w.toString(16)); }};
+(async()=>{ for(const t of process.argv.slice(2))await T[t](); save('/tmp/reg_'+process.argv[2]+'.png'); })();

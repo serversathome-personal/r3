@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>R3 firmware bench</title>
+<meta name="claude:search" content="A test bench that runs Uniden R3 radar detector firmware in the browser. Load a firmware file, press the detector's buttons, drive past radar signals day after day and see which lockouts it learns, mutes and forgets. Shows the detector's own purple screen over a road map. Also called an R3 emulator or simulator.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#120914);--ink:light-dark(#1c0f1f,#f6edf7);--soft:light-dark(#66536a,#bda9c1);--line:light-dark(#ddd0e0,#3d2942);--field:#5b005f;--acc:light-dark(#8a008f,#ff6bff);--road:light-dark(#e9e4ea,#241527);--tile:light-dark(#f6f1f7,#1f1222);--warn:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+h1,h2{margin:0;font-weight:800;line-height:1.1}h2{font-size:22px}p{margin:0}
+.in{max-width:1000px;margin:0 auto;padding-inline:16px}
+button,select,label.file{font:600 16px/1.2 Overpass,system-ui,sans-serif;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--tile);color:var(--ink);padding:8px 14px;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}button[aria-pressed=true],button.go{background:var(--field);color:#fff;border-color:var(--field)}
+:focus-visible{outline:3px solid #ff5cff;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:end}.f{display:grid;gap:4px;font-size:14px;color:var(--soft)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{background:var(--field);color:#fff;padding-block:18px 22px}header h1{font-size:32px}
+.top{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.unit{background:linear-gradient(#26222a,#0f0d11);border-radius:18px;padding:16px;box-shadow:0 10px 0 #3b003e}
+#oled{display:block;width:100%;aspect-ratio:5/1;background:#000;border-radius:6px;image-rendering:pixelated}
+.glass{position:relative}#msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#ff8bff;font-weight:600;padding:4px 12px;line-height:1.3}
+.keys{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:12px}.keys button{background:#39333e;color:#fff;border-color:#554c5b;padding:6px 2px;font-size:14px;touch-action:none;user-select:none;-webkit-user-select:none}.keys button:active,.keys .on{background:#a100a6}
+label.file{background:#fff;color:#4a004d;border-color:#fff;display:inline-flex;align-items:center}label.file:focus-within{outline:3px solid #ff5cff}label.file input{position:absolute;opacity:0;width:1px;height:1px}
+#files{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}#files button{background:transparent;color:#fff;border-color:#c07fc3;text-align:left;font-size:14px}#files button[aria-pressed=true]{background:#fff;color:#4a004d}
+.note{font-size:14px;color:#f1d7f2;margin-top:10px}
+@media(max-width:480px){.keys{grid-template-columns:repeat(3,1fr)}.unit{padding:10px}}
+</style>
+<header><div class="in">
+<div class="top"><h1>R3 firmware bench</h1><label class="file">Load firmware<input type="file" id="fw-file" accept=".bin,application/octet-stream" multiple></label></div>
+<div class="unit"><div class="glass"><canvas id="oled" width="160" height="32" role="img" aria-label="The detector's screen"></canvas><div id="msg">Load an R3 .bin file to switch it on</div></div>
+<div class="keys" id="keys"></div></div>
+<div id="files"></div>
+<p class="note">Files stay in this browser. Nothing is uploaded, and no firmware is included here.</p>
+</div></header>
+<style>
+main section{padding-block:22px}main section+section{border-top:1px solid var(--line)}
+.head{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:space-between;align-items:baseline;margin-bottom:12px}.head span{color:var(--soft)}
+#road{display:block;width:100%;height:190px;background:var(--road);border-radius:10px;margin-block:12px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.opts select{width:100%}@media(max-width:480px){.acts{display:grid;grid-template-columns:1fr 1fr}.acts button:last-child{grid-column:1/-1}}
+#state{font-weight:600;min-height:24px}#state.bad{color:var(--warn)}
+</style>
+<main class="in">
+<section><div class="head"><h2>Drive past a signal</h2><span id="date"></span></div>
+<div class="opts"><label class="f">Signal<select id="band"><option value="K,24150">K 24.150<option value="K,24125">K 24.125<option value="K,24199">K 24.199<option value="Ka,34700">Ka 34.700<option value="Ka,33800">Ka 33.800<option value="Ka,35500">Ka 35.500<option value="X,10525">X 10.525<option value="Ka POP,33800">Ka POP 33.800<option value="MRCD,24125">MRCD 24.125</select></label>
+<label class="f">Is it there today?<select id="there"><option value="1">Yes<option value="0">No, switched off</select></label>
+<label class="f">Your road<select id="off"><option value="0">Passes the signal<option value="300">300 m to the side<option value="1000">1 km to the side</select></label>
+<label class="f">Bench speed<select id="rate"><option value="1">Real time<option value="4">4 times<option value="99" selected>As fast as it can</select></label></div>
+<canvas id="road" role="img" aria-label="Map of the road, the signal and what the detector remembers"></canvas>
+<div class="row acts"><button class="go" id="one">Drive past</button><button id="three">Drive 3 days</button><button id="hold" aria-pressed="false">Hold a signal on</button><button id="stop">Stop</button><button id="cycle">Unplug and restart</button></div>
+<p id="state" role="status" style="margin-top:12px"></p></section>
+<style>
+.mem{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.mem b{display:block;font-size:44px;line-height:1;color:var(--acc)}.mem ul{list-style:none;margin:8px 0 0;padding:0;font-size:14px;color:var(--soft)}.mem li{padding:3px 0}
+#days{display:grid;gap:6px;margin-top:10px}#days div{display:grid;grid-template-columns:86px 1fr;gap:10px;align-items:center;font-size:14px}#days i{display:flex;height:22px;border-radius:4px;overflow:hidden;background:var(--road);font-style:normal}#days u{display:block;text-decoration:none}.loud{background:#e0a81c}.quiet{background:#8f7a93}
+</style>
+<section><div class="head"><h2>What it remembers</h2><span>Read from the detector's own storage</span></div>
+<div class="mem"><div><b id="n1">0</b>Lockouts<ul id="l1"></ul></div><div><b id="n2">0</b>Half learned<ul id="l2"></ul></div><div><b id="n3">0</b>Never learn again<ul id="l3"></ul></div></div></section>
+<section><div class="head"><h2>Each drive</h2><span><span style="color:#b8860b">Yellow</span> alerted, grey muted</span></div><div id="days"><p style="color:var(--soft)">No drives yet.</p></div></section>
+<section><h2>What this can't tell you</h2><p style="max-width:68ch;margin-top:8px">The programs here are the real ones, on emulated main and GPS chips. The radar chip, voice chip, screen and GPS signal are stand-ins. It can't show how the update itself goes, how the detector's loader behaves, or how it picks up real radar. A file that runs well here can still go wrong on a real R3.</p>
+<p style="max-width:68ch;margin-top:12px;font-size:14px;color:var(--soft)">Processor loop adapted from the bench in <a href="https://github.com/shimbimmy/uniden-r7-jet-firmware" style="color:var(--acc)">shimbimmy/uniden-r7-jet-firmware</a>, MIT licence. Not made or approved by Uniden.</p></section>
+</main>
+<script src="cpu.js"></script><script src="engine.js"></script>
+<script>{
+const $ = i => document.getElementById(i), M = 111306.578, LAT = 40, LON = -100, KX = M * Math.cos(LAT * Math.PI / 180), SPAN = 900;
+const KEYS = [['Mute', 2], ['Menu', 16], ['Vol −', 8], ['Vol +', 32], ['Mark', 1], ['Power', 4]], files = []; let b = null, cur = -1, held = false, passes = [], pass = null, days = [], busy = false, last = 0, credit = 0, frame = 0;
+$('keys').innerHTML = KEYS.map(([n, m]) => `<button data-m="${m}" disabled>${n}</button>`).join('');
+for (const k of $('keys').children) { let down = 0; const up = () => { if (!down) return; down = 0; k.classList.remove('on'); const m = +k.dataset.m; need(1200, () => b && b.press(b.btn & ~m)); };
+  const dn = () => { if (!b || down) return; down = 1; k.classList.add('on'); b.press(b.btn | +k.dataset.m); b.presst = b.t; };
+  k.addEventListener('pointerdown', e => { k.setPointerCapture(e.pointerId); dn(); }); k.addEventListener('pointerup', up); k.addEventListener('pointercancel', up); k.addEventListener('contextmenu', e => e.preventDefault());
+  k.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) dn(); } }); k.addEventListener('keyup', up); k.addEventListener('blur', up); }
+let later = []; const need = (t, f) => later.push([b.presst + t, f]);                 /* a tap lasts at least 120 ms for the detector */
+const state = (t, bad) => { $('state').textContent = t; $('state').className = bad ? 'bad' : ''; };
+/* saved files, in this browser only */
+const db = () => new Promise((r, j) => { const q = indexedDB.open('r3bench', 1); q.onupgradeneeded = () => q.result.createObjectStore('fw', { keyPath: 'name' }); q.onsuccess = () => r(q.result); q.onerror = () => j(q.error); });
+const keep = async o => { try { (await db()).transaction('fw', 'readwrite').objectStore('fw').put(o); } catch { } };
+function chips() { $('files').replaceChildren(...files.map((f, i) => { const e = document.createElement('button'); e.setAttribute('aria-pressed', i === cur); e.textContent = `${f.fw.stock ? 'Uniden' : 'Modified'} ${f.fw.ui.ver}/${f.fw.gps.ver}`; e.title = f.name; e.onclick = () => pick(i); return e; })); }
+function add(name, bytes, save) { const fw = R3.parse(bytes), i = files.findIndex(f => f.name === name); if (i >= 0) files[i] = { name, fw }; else files.push({ name, fw }); if (save) keep({ name, bytes }); return i >= 0 ? i : files.length - 1; }
+async function pick(i) { cur = i; chips(); try { if (!b) { b = await R3.Bench.make(Uint8Array.from(atob(R3CPU), c => c.charCodeAt(0))); b.ipt = { ui: 900, gps: 900 }; } } catch { return state('This browser blocked the emulator, so the bench cannot run here.', 1); }
+  b.clock = start(); b.pos = { lat: LAT - SPAN / M, lon: LON, v: 0, hdg: 0, on: true }; b.sig = null; later = []; passes = []; pass = null; days = []; hold(false); b.load(files[i].fw); b.btn = 0; $('msg').textContent = ''; for (const k of $('keys').children) k.disabled = false; draw(); list(); state('Starting up. The self test takes about 12 seconds of detector time.'); }
+const start = () => { const d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), 18); };
+$('fw-file').onchange = async e => { let i = -1; for (const f of e.target.files) try { i = add(f.name, new Uint8Array(await f.arrayBuffer()), 1); } catch (x) { state(`${f.name}: ${x.message}`, 1); } e.target.value = ''; if (i >= 0) pick(i); };
+/* driving */
+const src = () => { const [band, f] = $('band').value.split(','); return { band, freq: +f }; };
+const place = y => { b.pos.lat = LAT + y / M; b.pos.lon = LON - $('off').value / KX; };
+function lvl() { const y = (b.pos.lat - LAT) * M, x = (b.pos.lon - LON) * KX, d = Math.hypot(x, y); return d < 350 ? Math.min(5, Math.max(1, Math.ceil(5 * (1 - d / 350)))) : 0; }
+function second() { if (held) { b.sig = { ...src(), level: 4 }; return; } if (!pass) return; pass.y += 27; if (pass.y > SPAN) { b.sig = null; b.pos.v = 0; days.push(pass); pass = null; if (!passes.length) state('Done.'); drives(); return; } place(pass.y); const l = $('there').value === '1' ? lvl() : 0; b.sig = l ? { ...src(), level: l } : null; pass.sec.push({ y: pass.y, sig: l, m: 0 }); }
+function next() { if (pass || !passes.length || !b || b.t < 160000 || !b.gps.r8(0x2000054c)) return; passes.shift(); if (days.length) b.clock = Date.UTC(new Date(b.clock).getUTCFullYear(), new Date(b.clock).getUTCMonth(), new Date(b.clock).getUTCDate() + 1, 18); pass = { y: -SPAN - 108, sec: [], date: b.clock, what: src() }; b.pos.v = 27; place(pass.y); state(`Driving, ${passes.length ? passes.length + ' more after this' : 'last one'}.`); }
+const queue = n => { if (!b || b.err || b.upd) return state('Load a firmware file first.'); hold(false); for (let i = 0; i < n; i++) passes.push(1); if (b.t < 160000) state('It will set off when the self test is done.'); };
+const hold = on => { held = on; $('hold').setAttribute('aria-pressed', on); if (b && !on) b.sig = null; };
+$('one').onclick = () => queue(1); $('three').onclick = () => queue(3); $('stop').onclick = () => { passes = []; if (pass) days.push(pass); pass = null; hold(false); if (b) b.pos.v = 0; drives(); state('Stopped.'); };
+$('hold').onclick = () => { if (!b) return state('Load a firmware file first.'); passes = []; pass = null; hold(!held); state(held ? 'Signal on. Try Mute: once silences it, twice locks it out.' : ''); };
+$('cycle').onclick = () => { if (!b) return; passes = []; pass = null; hold(false); b.power(); later = []; state('Restarted. What it had stored is still there.'); };
+/* the loop */
+function loop(t) { requestAnimationFrame(loop); const dt = Math.min(60, t - last); last = t; if (!b || cur < 0 || b.err || b.upd) return; b.move = second;
+  const rate = +$('rate').value; credit = rate > 50 ? 1e9 : Math.min(400, credit + dt * rate); const t0 = performance.now();
+  while (credit >= 1 && performance.now() - t0 < 14) { next(); for (let i = 0; i < 10; i++) if (!b.tick()) { fail(); break; } if (b.err || b.upd) break; credit--; later = later.filter(([w, f]) => b.t < w || void f()); if (pass) { const s = pass.sec.at(-1); if (s && s.sig && b.ui.r8(0x200000aa)) s.m = 1; } }
+  screen(); if (!(++frame % 6)) { draw(); if (!(frame % 30)) list(); } }
+function fail() { if (b.upd) { state(`The ${b.upd === 'ui' ? 'main' : 'GPS'} chip restarted into update mode, which is where a real detector waits for new firmware.`); $('msg').textContent = 'Update mode'; } else state(`Crashed: the ${b.err.chip === 'ui' ? 'main' : 'GPS'} chip ${b.err.why} at 0x${b.err.pc.toString(16)}. Do not flash this file.`, 1); }
+const cx = $('oled').getContext('2d'), im = cx.createImageData(160, 32);
+function screen() { const f = b.ui.fb, on = b.ui.e.g_lcdon(), d = im.data; for (let i = 0; i < 5120; i++) { const p = on ? f[i] : 0; d[i * 4] = (p >> 11) * 255 / 31; d[i * 4 + 1] = (p >> 5 & 63) * 255 / 63; d[i * 4 + 2] = (p & 31) * 255 / 31; d[i * 4 + 3] = 255; } cx.putImageData(im, 0, 0); }
+/* memory: the GPS chip's storage chip, read the way its firmware lays it out */
+function memory() { const o = { lock: [], half: [], ban: [] }; if (!b) return o; const s = b.gps.spif, v = new DataView(s.buffer, s.byteOffset, s.length), at = a => ({ y: (v.getFloat32(a, true) - LAT) * M, x: (v.getFloat32(a + 4, true) - LON) * KX, f: v.getUint16(a + 8, true) * 10 });
+  const base = b.gps.r32(0x20000040), n0 = b.gps.r16(0x20000044), n1 = b.gps.r16(0x20000046); if ((base === 0x62000 || base === 0x68000 || base === 0x63000) && n1 <= 672) for (let i = n0; i < n1; i++) { const q = i < 224 ? 0 : i < 448 ? 1 : 2, k = i - q * 224, sec = base + q * 0x2000; if (v.getUint16(sec + 16 + k * 2, true) === 0xff00) o.lock.push({ ...at(sec + 0x1f0 + k * 16), auto: s[sec + 0x1f0 + k * 16 + 10] === 0xa5 }); }
+  if (!files[cur]?.fw.stock) { for (let a = 0x70000; a < 0x74000; a += 16) if (v.getUint16(a + 14, true) === 0xa55a) o.half.push(at(a)); for (let a = 0x74000; a < 0x76000; a += 16) if (v.getUint16(a + 14, true) === 0xb10c) o.ban.push(at(a)); } return o; }
+let mem = memory();
+function list() { mem = memory(); const f = (id, n, a, t) => { $(n).textContent = a.length; $(id).replaceChildren(...a.slice(-6).map(e => { const li = document.createElement('li'); li.textContent = `${(e.f / 1000).toFixed(2)} GHz, ${Math.round(Math.hypot(e.x, e.y))} m from the signal${t(e)}`; return li; })); }; f('l1', 'n1', mem.lock, e => e.auto ? ', automatic' : ', by hand'); f('l2', 'n2', mem.half, () => ''); f('l3', 'n3', mem.ban, () => ''); }
+function drives() { if (!days.length) return; $('days').replaceChildren(...days.slice(-10).map(p => { const r = document.createElement('div'), n = document.createElement('span'), i = document.createElement('i'), s = p.sec; n.textContent = new Date(p.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }); for (const x of s) { const u = document.createElement('u'); u.style.width = 100 / s.length + '%'; if (x.sig) u.className = x.m ? 'quiet' : 'loud'; i.append(u); } r.append(n, i); return r; })); }
+/* the road, seen from above */
+const rc = $('road');
+function draw() { const w = rc.clientWidth, h = rc.clientHeight, dpr = devicePixelRatio || 1; if (rc.width !== Math.round(w * dpr)) { rc.width = w * dpr; rc.height = h * dpr; } const g = rc.getContext('2d'), cs = getComputedStyle(document.body), ink = cs.color, dark = matchMedia('(prefers-color-scheme:dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark'; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  const k = w / 2200, X = y => w / 2 + y * k, off = +$('off').value, cy = h * .4, Y = x => cy - x * k * (off > 500 ? .55 : 1), ry = Y(-off);
+  g.fillStyle = dark ? '#3b2a3f' : '#c9bfcc'; g.fillRect(0, ry - 9, w, 18); g.strokeStyle = '#fff'; g.setLineDash([12, 10]); g.beginPath(); g.moveTo(0, ry); g.lineTo(w, ry); g.stroke(); g.setLineDash([]); g.font = '600 13px Overpass,sans-serif';
+  const on = $('there').value === '1'; if (on) { g.fillStyle = 'rgba(224,168,28,.22)'; g.beginPath(); g.arc(X(0), cy, 350 * k, 0, 7); g.fill(); }
+  const R = files[cur] && !files[cur].fw.stock ? 400 : 200; for (const e of mem.lock) { g.strokeStyle = dark ? '#ff6bff' : '#8a008f'; g.lineWidth = 2; g.beginPath(); g.arc(X(e.y), Y(e.x), R * k, 0, 7); g.stroke(); g.fillStyle = g.strokeStyle; g.fillRect(X(e.y) - 4, Y(e.x) - 4, 8, 8); }
+  for (const e of mem.half) { g.fillStyle = dark ? '#ff6bff' : '#8a008f'; g.globalAlpha = .45; g.fillRect(X(e.y) - 3, Y(e.x) - 3, 6, 6); g.globalAlpha = 1; }
+  for (const e of mem.ban) { g.strokeStyle = '#d0342c'; g.lineWidth = 2; g.beginPath(); g.moveTo(X(e.y) - 5, Y(e.x) - 5); g.lineTo(X(e.y) + 5, Y(e.x) + 5); g.moveTo(X(e.y) + 5, Y(e.x) - 5); g.lineTo(X(e.y) - 5, Y(e.x) + 5); g.stroke(); } g.lineWidth = 1;
+  g.fillStyle = on ? '#e0a81c' : '#998a9c'; g.beginPath(); g.arc(X(0), cy, 7, 0, 7); g.fill(); g.fillStyle = ink; g.textAlign = 'center'; g.fillText(on ? 'Signal' : 'Signal off', X(0), cy - 14);
+  if (b) { const y = (b.pos.lat - LAT) * M, x = (b.pos.lon - LON) * KX, px = Math.max(12, Math.min(w - 12, X(y))), py = Y(x); g.fillStyle = dark ? '#fff' : '#1c0f1f'; g.beginPath(); g.moveTo(px + 11, py); g.lineTo(px - 8, py - 7); g.lineTo(px - 8, py + 7); g.fill(); }
+  g.textAlign = 'left'; g.fillStyle = ink; g.fillText(`Circles: where a lockout mutes, ${R} m`, 10, h - 12); $('date').textContent = b ? new Date(b.clock).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' }) : ''; }
+$('off').onchange = $('there').onchange = draw; const ro = new ResizeObserver(draw); ro.observe(rc); requestAnimationFrame(loop); window.r3bench = { files, add, pick, get b() { return b; }, queue };
+(async () => { try { const q = (await db()).transaction('fw').objectStore('fw').getAll(); q.onsuccess = () => { for (const o of q.result) try { add(o.name, o.bytes); } catch { } if (files.length && cur < 0) pick(files.length - 1); }; } catch { } })();
+}</script>
+<script type="module">const h=self.claude?.hot,ids=['band','there','off','rate'],$=i=>document.getElementById(i);h?.snapshot(()=>Object.fromEntries(ids.map(i=>[i,$(i).value])));h?.ready(d=>{for(const i of ids)if(d?.[i]){$(i).value=d[i];$(i).dispatchEvent(new Event('change'))}})</script>
+</body></html>
