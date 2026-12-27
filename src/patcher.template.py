@@ -36,6 +36,7 @@ import argparse, base64, hashlib, struct, sys
 
 GPS_OFF, GPS_SLOT, KEY = 0x2ba2a, 25088, 183
 CODE_LEN = 24988                       # stock length of the GPS code
+FILE_SHA = "d356b93a2a86511a2c4baff4fcd1472311764088fa6a0de9e492d2328a5153c3"  # R3_v166.222.122_db261110.bin
 GPS_SHA = "2fd13881ffee1c667fa06839fd6625ae555fc2ca267f4e71509b3c78283c4f63"                      # sha256 of the stock decoded GPS section
 CAVE = CODE_LEN                        # unused 0xFF padding, already inside the slot
 # address, original bytes, kind
@@ -177,7 +178,10 @@ if __name__ == "__main__":
     p.add_argument("--build", type=int, default=4, help="0-9; change it each time you rebuild with new options")
     a = p.parse_args()
     kb = parse_kblocks(a.kblock)
-    fw = open(a.firmware, "rb").read(); out = patch(fw, a.mute, a.release, not a.radius_only, not a.no_ka, kb, a.build)
+    fw = open(a.firmware, "rb").read()
+    if hashlib.sha256(fw).hexdigest() != FILE_SHA:
+        raise SystemExit("not the exact R3 v1.66 file this was made for (166.222.122, database 2026/11/10), or a damaged copy")
+    out = patch(fw, a.mute, a.release, not a.radius_only, not a.no_ka, kb, a.build)
     with open(a.output, "xb") as f: f.write(out)
     print("mute %d m, release %d m; %d -> %d bytes; versions UI %s, GPS %s" % ((a.mute, a.release, len(fw), len(out)) +
           (("1.66 (stock, not re-flashed)", "9.1%d" % a.build) if a.radius_only else ("9.6%d" % a.build, "9.2%d" % a.build))))
