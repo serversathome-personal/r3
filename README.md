@@ -15,14 +15,34 @@ Look at the serial number on the back.
 
 The R7, R4, R8 and other models need their own work. Do not flash this on them.
 
-## What was done
+## Install it
 
-1. Decoded Uniden's v1.66 update file and compared it with earlier versions and with the R7's.
-2. Found the code for GPS lockouts, K blocks, menus and saved settings in the R3's two Cortex-M0 chips.
-3. Wrote new functions in C, placed them in unused flash, and redirected a few calls in Uniden's code to them.
-4. Built an emulator that runs both chips together, and tested each feature there against stock.
-5. Had a separate AI reviewer try to break it, and fixed what it found.
-6. Flashed a real R3 in stages: stock as a rehearsal, then the radius change alone, then everything.
+**[Open the firmware builder](https://serversathome-personal.github.io/r3/)**. It runs in your browser, on a computer or phone. You give it Uniden's own file and it gives you the modified ones. Nothing is uploaded and there is nothing to install. Flashing needs a Windows PC and a USB cable.
+
+### 1. Make the files
+
+1. On [Uniden's R3 download page](https://www.uniden.info/download/index.cfm?s=R3), download firmware **1.66 dated 11/16/2026** (`R3_20261113.zip`) and the **R Series Tool** for Windows (tested with v2.27).
+2. Open the [firmware builder](https://serversathome-personal.github.io/r3/) and choose the zip. No need to unzip it.
+3. Save both files: `R3_radius_only.bin` and `R3_full.bin`.
+
+The builder accepts only that exact Uniden file, and it checks each finished file against the tested version before you can save it.
+
+There is no ready-made firmware here because almost all of it is Uniden's copyrighted code. The builder adds our changes to your own copy.
+
+### 2. Flash them
+
+1. Unplug the detector's power cord. Use only the USB cable, and never disconnect it during an update.
+2. **Rehearse with stock.** Open the R Series Tool, click **Start Update**, tick **Recovery Mode**, and update. If this fails, stop.
+3. Click **Download Files**, open `R3_radius_only.bin`, and click **Start Download**. The version should read **166. 222. 911**. Restart the detector several times and wait for "GPS Connected".
+4. Do the same with `R3_full.bin`. The version should read **964. 222. 924**.
+
+### 3. Set your K blocks
+
+Press Menu, use Vol + or Vol − to reach K blk4 to K blk9, and press Menu to change each one. See the [recommended settings](#recommended-k-block-settings).
+
+### Going back to stock
+
+Open Uniden's 1.66 file in **Download Files** and flash it the same way. **Start Update** also puts stock back, so don't use it if you want to keep the mod.
 
 ## What it does
 
@@ -78,40 +98,6 @@ Why **Weak**: car blind-spot sensors usually show few bars, and a strong signal 
 - A wider lockout also mutes a real radar on that frequency over a larger area.
 - Auto lockouts need a GPS fix.
 
-## Build it
-
-There is no firmware file in this repository, because almost all of one is Uniden's copyrighted code. The patcher turns Uniden's free download into the finished file. You need Python 3 and nothing else.
-
-1. Download the R3 firmware **1.66** zip dated 11/16/2026 (`R3_20261113.zip`) and unzip it. You want the file with database 2026/11/10; the patcher refuses any other. Get it from [Uniden's R3 download page](https://www.uniden.info/download/index.cfm?s=R3).
-2. Run:
-
-```
-python3 r3_mod.py R3_v166.222.122_db261110.bin R3_radius_only.bin --radius-only --build 1
-python3 r3_mod.py R3_v166.222.122_db261110.bin R3_full.bin
-```
-
-3. Check the results (`sha256sum`, or `Get-FileHash` on Windows):
-
-| File | SHA-256 | Shows as |
-|---|---|---|
-| Uniden's 1.66 | `d356b93a2a86511a2c4baff4fcd1472311764088fa6a0de9e492d2328a5153c3` | 166. 222. 122 |
-| Radius only | `956498dd6c0ea2ce868442b47aa732166ce511703fa39d609e786c3f5727a7e6` | 166. 222. 911 |
-| Full | `b30c9a577e3ed90a55cb51b03311ef09b700681e866dd4ad7d07cc4a194fc17b` | 964. 222. 924 |
-
-Options: `--mute` and `--release` (metres), `--no-ka`, `--kblock 5=24.158-24.165` to change a range. Add `--build 5` (then 6, and so on, up to 9) each time you change options, or Uniden's updater sees the same version and skips it.
-
-## Flash it
-
-Use the **Uniden R Series Tool** (tested with v2.27) from the same download page, on Windows.
-
-1. Unplug the detector's power cord. Use only the USB cable, and never disconnect it during an update.
-2. **Rehearse with stock.** Click **Start Update**, tick **Recovery Mode**, and update. If this fails, stop.
-3. Click **Download Files**, open the **radius only** file, and click **Start Download**. Restart the detector several times and wait for "GPS Connected".
-4. Do the same with the **full** file.
-5. Set your K blocks: press Menu, use Vol + or Vol − to reach K blk4 to K blk9, and press Menu to change each one.
-
-After this, **do not use Start Update**, because it puts stock firmware back. To go back on purpose, open Uniden's 1.66 file in **Download Files**.
-
 ## How it was tested
 
 - In an emulator that runs the real main-chip and GPS-chip programs together: every block in every mode, learning, unlearning, unlocking, power cuts, menu order, factory reset, alert speed against stock, and random driving with button presses.
@@ -122,12 +108,39 @@ The emulator cannot prove how the detector's loader behaves or how it receives r
 
 `bench/` is that emulator as a web page. Serve the folder (`python3 -m http.server`), open `bench/index.html`, load a firmware file and drive past signals. Files stay in your browser.
 
+## What was done
+
+1. Decoded Uniden's v1.66 update file and compared it with earlier versions and with the R7's.
+2. Found the code for GPS lockouts, K blocks, menus and saved settings in the R3's two Cortex-M0 chips.
+3. Wrote new functions in C, placed them in unused flash, and redirected a few calls in Uniden's code to them.
+4. Built an emulator that runs both chips together, and tested each feature there against stock.
+5. Had a separate AI reviewer try to break it, and fixed what it found.
+6. Flashed a real R3 in stages: stock as a rehearsal, then the radius change alone, then everything.
+
+## Advanced: build it with Python
+
+Use this to change the lockout distance or K block ranges, or to turn off Ka learning. It needs Python 3 and nothing else.
+
+```
+python3 r3_mod.py R3_v166.222.122_db261110.bin R3_radius_only.bin --radius-only --build 1
+python3 r3_mod.py R3_v166.222.122_db261110.bin R3_full.bin
+```
+
+| File | SHA-256 | Shows as |
+|---|---|---|
+| Uniden's 1.66 | `d356b93a2a86511a2c4baff4fcd1472311764088fa6a0de9e492d2328a5153c3` | 166. 222. 122 |
+| Radius only | `956498dd6c0ea2ce868442b47aa732166ce511703fa39d609e786c3f5727a7e6` | 166. 222. 911 |
+| Full | `b30c9a577e3ed90a55cb51b03311ef09b700681e866dd4ad7d07cc4a194fc17b` | 964. 222. 924 |
+
+Options: `--mute` and `--release` (metres), `--no-ka`, `--kblock 5=24.158-24.165` to change a range. Add `--build 5` (then 6, and so on, up to 9) each time you change options, or Uniden's updater sees the same version and skips it.
+
 ## What's here
 
 | Path | What it is |
 |---|---|
-| `r3_mod.py` | The patcher. This is all you need to build the firmware |
-| `src/` | C source for the added code, and the script that rebuilds `r3_mod.py` |
+| `docs/` | The firmware builder web page |
+| `r3_mod.py` | The same patcher in Python, with more options |
+| `src/` | C source for the added code, and the script that rebuilds both patchers |
 | `bench/` | Browser bench, emulator core and tests |
 | `LLM_GUIDE.md` | Everything an AI assistant needs to reproduce or extend this |
 

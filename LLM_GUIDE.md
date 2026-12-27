@@ -25,9 +25,13 @@ To rebuild the added code from source (versions are pinned, so the output should
 
 ```
 pip install -r src/requirements.txt
-python3 src/build.py              # rewrites r3_mod.py; git diff should be empty
+python3 src/build.py              # rewrites r3_mod.py and docs/payload.js; git diff should be empty
 python3 bench/core/build.py       # rebuilds the emulator core
 ```
+
+## The web builder
+
+`docs/` is served by GitHub Pages. `docs/patch.js` repeats `patch()` from `r3_mod.py` for the two default files only, and `docs/payload.js` is generated. If you change the added code, a hook, a default or a version number, change both patchers and update the hashes in `docs/patch.js` and `README.md`. The page refuses to hand over a file whose hash does not match, so a missed step shows up as "final check".
 
 ## Container format
 
