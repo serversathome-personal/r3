@@ -140,3 +140,7 @@ The emulator cannot prove how the detector's loader behaves or how it receives r
 - [Zig](https://ziglang.org/) (as a C compiler) and [pyelftools](https://github.com/eliben/pyelftools): building it
 - [Node.js](https://nodejs.org/): running the tests
 - [Claude](https://claude.ai/): wrote the code, the tests and these documents
+
+## License
+
+[MIT](LICENSE) for the code and documents in this repository. It does not cover Uniden's firmware, which is not included here. Part of the emulator core comes from another MIT project, credited in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
