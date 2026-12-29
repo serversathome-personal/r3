@@ -8,7 +8,7 @@ Point your assistant at this file. It holds what is needed to reproduce the buil
 2. **Assert before patching.** Check the stock SHA-256 and the original bytes at every site. Refuse on any mismatch.
 3. **Do not claim a build is safe to flash because it emulates well.** The loader is not in the image and cannot be tested here.
 4. Ask the owner for the serial number length first. 8 or 9 characters is original hardware. 10 characters runs a different, encrypted image and ignores these patches.
-5. Tell the owner to rehearse with stock (Recovery Mode ticked), then flash radius-only, then full.
+5. Tell the owner to rehearse with stock (Recovery Mode ticked), then flash full. For a port to a new release, or any build nobody has run on hardware, flash a `--radius-only` build first: it is the smallest change and leaves the UI chip alone.
 6. Flag anything that could mute a real police radar.
 
 ## Reproduce the result
@@ -31,7 +31,7 @@ python3 bench/core/build.py       # rebuilds the emulator core
 
 ## The web builder
 
-`docs/` is served by GitHub Pages. `docs/patch.js` repeats `patch()` from `r3_mod.py` for the two default files only, and `docs/payload.js` is generated. If you change the added code, a hook, a default or a version number, change both patchers and update the hashes in `docs/patch.js` and `README.md`. The page refuses to hand over a file whose hash does not match, so a missed step shows up as "final check".
+`docs/` is served by GitHub Pages. `docs/patch.js` repeats `patch()` from `r3_mod.py` for the default full file only, and `docs/payload.js` is generated. If you change the added code, a hook, a default or a version number, change both patchers and update the hashes in `docs/patch.js` and `README.md`. The page refuses to hand over a file whose hash does not match, so a missed step shows up as "final check".
 
 ## Container format
 

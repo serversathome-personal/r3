@@ -17,24 +17,23 @@ The R7, R4, R8 and other models need their own work. Do not flash this on them.
 
 ## Install it
 
-**[Open the firmware builder](https://serversathome-personal.github.io/r3/)**. It runs in your browser, on a computer or phone. You give it Uniden's own file and it gives you the modified ones. Nothing is uploaded and there is nothing to install. Flashing needs a Windows PC and a USB cable.
+**[Open the firmware builder](https://serversathome-personal.github.io/r3/)**. It runs in your browser, on a computer or phone. You give it Uniden's own file and it gives you the modified one. Nothing is uploaded and there is nothing to install. Flashing needs a Windows PC and a USB cable.
 
-### 1. Make the files
+### 1. Make the file
 
 1. On [Uniden's R3 download page](https://www.uniden.info/download/index.cfm?s=R3), download firmware **1.66 dated 11/16/2026** (`R3_20261113.zip`) and the **R Series Tool** for Windows (tested with v2.27).
 2. Open the [firmware builder](https://serversathome-personal.github.io/r3/) and choose the zip. No need to unzip it.
-3. Save both files: `R3_radius_only.bin` and `R3_full.bin`.
+3. Save `R3_full.bin`.
 
-The builder accepts only that exact Uniden file, and it checks each finished file against the tested version before you can save it.
+The builder accepts only that exact Uniden file, and it checks the finished file against the tested version before you can save it.
 
 There is no ready-made firmware here because almost all of it is Uniden's copyrighted code. The builder adds our changes to your own copy.
 
-### 2. Flash them
+### 2. Flash it
 
 1. Unplug the detector's power cord. Use only the USB cable, and never disconnect it during an update.
 2. **Rehearse with stock.** Open the R Series Tool, click **Start Update**, tick **Recovery Mode**, and update. If this fails, stop.
-3. Click **Download Files**, open `R3_radius_only.bin`, and click **Start Download**. The version should read **166. 222. 911**. Restart the detector several times and wait for "GPS Connected".
-4. Do the same with `R3_full.bin`. The version should read **965. 222. 925**.
+3. Click **Download Files**, open `R3_full.bin`, and click **Start Download**. The version should read **965. 222. 925**. Restart the detector several times and wait for "GPS Connected".
 
 ### 3. Set your K blocks
 
@@ -131,21 +130,19 @@ The emulator cannot prove how the detector's loader behaves or how it receives r
 3. Wrote new functions in C, placed them in unused flash, and redirected a few calls in Uniden's code to them.
 4. Built an emulator that runs both chips together, and tested each feature there against stock.
 5. Had a separate AI reviewer try to break it, and fixed what it found.
-6. Flashed a real R3 in stages: stock as a rehearsal, then the radius change alone, then everything.
+6. Flashed a real R3 in stages: stock as a rehearsal, then a build with only the wider lockouts, then the full builds.
 
 ## Advanced: build it with Python
 
 Use this to change the K block ranges or to turn off Ka learning. It needs Python 3 and nothing else.
 
 ```
-python3 r3_mod.py R3_v166.222.122_db261110.bin R3_radius_only.bin --radius-only --build 1
 python3 r3_mod.py R3_v166.222.122_db261110.bin R3_full.bin
 ```
 
 | File | SHA-256 | Shows as |
 |---|---|---|
 | Uniden's 1.66 | `d356b93a2a86511a2c4baff4fcd1472311764088fa6a0de9e492d2328a5153c3` | 166. 222. 122 |
-| Radius only | `956498dd6c0ea2ce868442b47aa732166ce511703fa39d609e786c3f5727a7e6` | 166. 222. 911 |
 | Full | `c54b1a5bdcc11dcc5588b3cf11c420d7e4527da105aa540b01c8892c9b6f3ef6` | 965. 222. 925 |
 
 Options: `--no-ka`, `--kblock 5=24.158-24.165` to change a range. Add `--build 6` (then 7, and so on, up to 9) each time you change options, or Uniden's updater sees the same version and skips it.
