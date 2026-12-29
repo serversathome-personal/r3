@@ -48,11 +48,13 @@ Open Uniden's 1.66 file in **Download Files** and flash it the same way. **Start
 ### 1. Wider GPS lockouts, set in the menu
 Saved mutes ("Mute Memory") now cover about **400 m** instead of 200 m. This includes mutes you saved before flashing. A new menu item, **Mute Range**, changes it for every lockout at once:
 
-| Mute Range | Mutes within | Ends beyond |
+| Mute Range | Mute starts within | Mute ends past |
 |---|---|---|
 | 200m | 200 m, as stock | 250 m |
 | 400m (default) | 400 m | 475 m |
 | 600m | 600 m | 675 m |
+
+The gap between the two distances stops a mute from flickering on and off when you are right at the edge.
 
 ### Lockouts match a much narrower frequency
 Stock lockouts also silence nearby frequencies, so a door opener saved at 24.124 GHz would silence a police gun at 24.150. Here a lockout covers only its own frequency and a little drift. This applies to lockouts you save by hand, learned ones, and any you already had.
