@@ -95,19 +95,21 @@ Uniden's K blk1 to K blk3 work exactly as before.
 
 ## Recommended K block settings
 
-All nine blocks, in frequency order. K blk1 to K blk3 are Uniden's own, and their ranges here were read from the 1.66 firmware.
+All nine blocks. K blk1 to K blk3 are Uniden's own, and their ranges here were read from the 1.66 firmware.
 
 | Block | From | Range (GHz) | Often reported from | Start with |
 |---|---|---|---|---|
-| K blk4 | Added | 24.050–24.079 | GM, Cadillac | **Weak** or On |
-| K blk3 | Uniden | 24.123–24.124 | Mazda | **Off**, too close to police guns at 24.125 |
-| K blk5 | Added | 24.158–24.165 | Chrysler, Jeep, Honda, Acura | **Weak** |
-| K blk2 | Uniden | 24.166–24.170 | Honda, Acura, Chrysler, Jeep, GM | **Weak** |
-| K blk6 | Added | 24.171–24.180 | GM, Cadillac, Mercedes | **Weak** |
-| K blk7 | Added | 24.181–24.193 | GM, Honda, Cadillac | **Off**, Weak if you get false alerts here |
-| K blk1 | Uniden | 24.194–24.204 | Honda, Acura | **Weak** or On |
-| K blk8 | Added | 24.205–24.219 | Honda | **Weak** or On |
-| K blk9 | Added | 24.220–24.250 | Honda Odyssey, scattered reports | **Off**, Weak if you get false alerts here |
+| K&nbsp;blk1 | Uniden | 24.194&NoBreak;–&NoBreak;24.204 | Honda, Acura | **Weak**&nbsp;or&nbsp;On |
+| K&nbsp;blk2 | Uniden | 24.166&NoBreak;–&NoBreak;24.170 | Honda, Acura, Chrysler, Jeep, GM | **Weak** |
+| K&nbsp;blk3 | Uniden | 24.123&NoBreak;–&NoBreak;24.124 | Mazda | **Off**, next to police 24.125 |
+| K&nbsp;blk4 | Added | 24.050&NoBreak;–&NoBreak;24.079 | GM, Cadillac | **Weak**&nbsp;or&nbsp;On |
+| K&nbsp;blk5 | Added | 24.158&NoBreak;–&NoBreak;24.165 | Chrysler, Jeep, Honda, Acura | **Weak** |
+| K&nbsp;blk6 | Added | 24.171&NoBreak;–&NoBreak;24.180 | GM, Cadillac, Mercedes | **Weak** |
+| K&nbsp;blk7 | Added | 24.181&NoBreak;–&NoBreak;24.193 | GM, Honda, Cadillac | **Off**, Weak if needed |
+| K&nbsp;blk8 | Added | 24.205&NoBreak;–&NoBreak;24.219 | Honda | **Weak**&nbsp;or&nbsp;On |
+| K&nbsp;blk9 | Added | 24.220&NoBreak;–&NoBreak;24.250 | Honda Odyssey, others | **Off**, Weak if needed |
+
+"Weak if needed" means turn it on if you get false alerts in that range.
 
 **Weak or On?** A K block works everywhere you drive, unlike a lockout, which only works at one spot. **On** hides the whole range at any strength, so a police gun that has drifted into it never shows at all. **Weak** still alerts at 4 or 5 bars, but a car sensor right beside you can reach that too. On is a reasonable choice for the ranges furthest from 24.125 and 24.150, marked above, or if police near you rarely use K band. **Mute** is a middle option: you see the alert but don't hear it.
 
