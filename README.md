@@ -2,7 +2,7 @@
 
 Custom firmware for the **original-hardware Uniden R3**, built on Uniden's own v1.66 (UI 166, DSP 222, GPS 122). It adds functions, not themes. The radar chip's code is untouched, so detection range is exactly what Uniden shipped.
 
-> **Read this first.** This is unofficial and not made or approved by Uniden. A bad flash can brick a detector. This version (965. 222. 925) has been flashed successfully on **one** R3. Radar detectors are illegal in some places, including in vehicles in Virginia and Washington, DC. Check your local law.
+> **Read this first.** This is unofficial and not made or approved by Uniden. A bad flash can brick a detector. The previous version (965. 222. 925) was flashed successfully on **one** R3. The current one (966. 222. 926) has passed the emulator tests but is not yet confirmed on a real detector. Radar detectors are illegal in some places, including in vehicles in Virginia and Washington, DC. Check your local law.
 
 ## Will it work on mine?
 
@@ -33,7 +33,7 @@ There is no ready-made firmware here because almost all of it is Uniden's copyri
 
 1. Unplug the detector's power cord. Use only the USB cable, and never disconnect it during an update.
 2. **Rehearse with stock.** Open the R Series Tool, click **Start Update**, tick **Recovery Mode**, and update. If this fails, stop.
-3. Click **Download Files**, open `R3_full.bin`, and click **Start Download**. The version should read **965. 222. 925**. Restart the detector several times and wait for "GPS Connected".
+3. Click **Download Files**, open `R3_full.bin`, and click **Start Download**. The version should read **966. 222. 926**. Restart the detector several times and wait for "GPS Connected".
 
 ### 3. Set your K blocks
 
@@ -67,7 +67,9 @@ Stock lockouts also silence nearby frequencies, so a door opener saved at 24.124
 
 ### 2. Automatic lockouts
 - An X, K or Ka alert that lasts about a second is noted with its position and frequency.
-- When the same signal is heard within 250 m of that spot on **three different days** inside 30 days, it becomes a normal lockout and shows "Mute Mem". A new menu item, **Auto Mute**, changes that to 2, 3 or 5 days.
+- When the same signal is heard within 250 m of that spot on **three different days** inside 30 days, it becomes a lockout. A new menu item, **Auto Learn**, changes that to 2, 3 or 5 days, or turns learning **Off**. Off keeps what it has already learned.
+- While it is learning, the corner of the alert screen shows its progress, such as **Seen 1/3**.
+- A lockout it learned shows **Auto Mem**. One you saved by hand still shows Uniden's **Mute Mem**.
 - **Ka is learned only if Mute Memory for Ka is turned on** in the menu. It is off by default.
 - MRCD/MRCT, laser, and anything muted by a K block are never learned.
 - Learning pauses at 480 saved lockouts so it cannot push out the ones you saved by hand (the detector holds 500).
@@ -79,7 +81,7 @@ Pass within 120 m of a *learned* lockout on two different days without hearing t
 Unlock a spot by hand (press Mute twice during a muted alert) and that frequency is not relearned within 800 m, until you use Delete All Auto or make about 85 more unlocks.
 
 ### 5. "Delete All Auto?"
-A new menu item, right after "Delete All Mute?" and just before Mute Range and Auto Mute. It clears everything the detector learned by itself and keeps your manual lockouts.
+A new menu item, right after "Delete All Mute?" and just before Mute Range and Auto Learn. It clears everything the detector learned by itself and keeps your manual lockouts.
 
 ### 6. Six extra K blocks
 K blk4 to K blk9 come right after Uniden's K blk3 in the menu. Each has its own setting:
@@ -126,7 +128,7 @@ All nine blocks. K blk1 to K blk3 are Uniden's own, and their ranges here were r
 
 - In an emulator that runs the real main-chip and GPS-chip programs together: every block in every mode, learning, unlearning, unlocking, power cuts, menu order, factory reset, alert speed against stock, and random driving with button presses.
 - Through the update tool's own decompiled file checks.
-- On one real R3: it flashes, starts, gets a GPS fix and keeps its new settings. Automatic learning takes several days of driving, so that part has only been tested in the emulator so far.
+- On one real R3, with the previous version (965. 222. 925): it flashes, starts, gets a GPS fix and keeps its new settings. Automatic learning takes several days of driving, so that part has only been tested in the emulator so far.
 
 The emulator cannot prove how the detector's loader behaves or how it receives real radar.
 
@@ -152,9 +154,9 @@ python3 r3_mod.py R3_v166.222.122_db261110.bin R3_full.bin
 | File | SHA-256 | Shows as |
 |---|---|---|
 | Uniden's 1.66 | `d356b93a2a86511a2c4baff4fcd1472311764088fa6a0de9e492d2328a5153c3` | 166. 222. 122 |
-| Full | `c54b1a5bdcc11dcc5588b3cf11c420d7e4527da105aa540b01c8892c9b6f3ef6` | 965. 222. 925 |
+| Full | `d3d9d612e22a842fa75f7592d5673928699c676154033bedb139e47cf3a7f182` | 966. 222. 926 |
 
-Options: `--no-ka`, `--kblock 5=24.158-24.165` to change a range. Add `--build 6` (then 7, and so on, up to 9) each time you change options, or Uniden's updater sees the same version and skips it.
+Options: `--no-ka`, `--kblock 5=24.158-24.165` to change a range. Add `--build 7` (then 8, and so on, up to 9) each time you change options, or Uniden's updater sees the same version and skips it.
 
 ## What's here
 

@@ -31,6 +31,7 @@ typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32;
    power-up and never gets near; without the key everything is at its default. */
 #define CFG (*(volatile u32*)0x20000c00)
 #define CFG_KEY 0x5e771e00u
+#define SEEN (*(volatile u32*)0x20000c04)     /* bits 0-2 days heard for the latest signal, 3-4 a sequence number */
 #define BAN 0xB10Cu
 #define BANS 0x74000u          /* owner-unlocked spots, kept apart so new sightings never push them out */
 #define BAN_SLOTS 512u
@@ -42,7 +43,7 @@ typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32;
 #define SLOTS 1024u
 #define MAGIC 0xA55Au
 struct rec { u32 lat, lon; u16 f, d1, d2, magic; };
-static u32 cfg(void){ u32 v=CFG; return (v&~31u)==CFG_KEY?v&31u:0; }     /* bits 0-1 distance, 2-3 days */
+static u32 cfg(void){ u32 v=CFG; return (v&~31u)==CFG_KEY?v&31u:0; }     /* bits 0-1 distance, 2-3 days (3 = learning off) */
 /* same signal: X and K within 10 MHz, Ka 20. Must agree with TIGHT in the patcher, which narrows the stock checks */
 static int near_f(u32 a, u32 f){ int t=f<3000?1:2, d=(int)a-(int)f; return d<=t && -d<=t; }
 __attribute__((used)) int mute_m(void){ u32 d=cfg()&3; return d==1?600:d==2?200:400; }
@@ -84,6 +85,7 @@ static int put(u32 base,u32 slots,int blank,const struct rec*r){
   if(!(n&255)){ wdt(); fl_er(base+n*16); }
   return (int)n;
 }
+static void seen(u32 n){ SEEN=((SEEN&24)+8&24)|n; }
 static void kill(u32 i){ u16 z=0; fl_wr(BASE+i*16+14,&z,2); }
 
 __attribute__((used)) void add_hook(void){ manual_add(); clear_last(); }
@@ -118,7 +120,8 @@ __attribute__((used)) void del_dispatch(void){
     fl_rd(BANS+i*16,&r,16);
     if(r.magic==BAN && near_f(r.f,f) && same_spot(&r,BAN_M)) return;
   }
-  u32 day=today(), first=day, more=0xffff; int blank=-1;
+  if((cfg()>>2&3)==3) return;                /* learning is off */
+  u32 day=today(), first=day, more=0xffff, count=1; int blank=-1;
   for(u32 i=0;i<SLOTS;i++){
     if(!(i&63)) wdt();
     fl_rd(BASE+i*16,&r,16);
@@ -126,12 +129,12 @@ __attribute__((used)) void del_dispatch(void){
     if(r.magic!=MAGIC || !near_f(r.f,f) || !same_spot(&r,LEARN_M)) continue;
     /* days so far: the first, then up to three more. New records pack those as 5-bit offsets, 31 = not yet;
        records from builds up to 4 hold one plain day number, which has its top bit clear until 2089. */
-    u32 d[4], n=0, k; d[n++]=r.d1;
+    u32 d[5], n=0, k, live=0, today_in=0; d[n++]=r.d1;
     if(r.d2&0x8000){ for(k=0;k<15;k+=5){ u32 o=r.d2>>k&31; if(o!=31) d[n++]=r.d1+o; } }
     else d[n++]=r.d2;
-    for(k=0;k<n;k++) if(d[k]==day) return;  /* one count per day */
-    u32 live=0; for(k=0;k<n;k++) if(day-d[k]<=WINDOW) d[live++]=d[k];     /* forget old ones, and any from the future */
-    if(live+1>=need_days()){
+    for(k=0;k<n;k++){ if(d[k]==day) today_in=1; if(day-d[k]<=WINDOW) d[live++]=d[k]; }     /* forget old ones, and any from the future */
+    count=today_in?live:live+1;             /* days heard, today included */
+    if(count>=need_days()){
       if(STORED>=480 || NACT>=10) return;   /* never push out a saved lockout */
       kill(i);
       save_lockout();
@@ -139,15 +142,28 @@ __attribute__((used)) void del_dispatch(void){
       clear_last(); *(volatile u8*)(ACT+(NACT-1u)*16+7)=1;
       return;
     }
+    if(today_in){ seen(count); return; }    /* one count per day */
     if(live==n && r.d2&0x8000){             /* room in the same record: writing only clears bits */
-      u16 v=(u16)(r.d2&~((31u^(day-r.d1))<<(5*(n-1)))); fl_wr(BASE+i*16+12,&v,2); return;
+      u16 v=(u16)(r.d2&~((31u^(day-r.d1))<<(5*(n-1)))); fl_wr(BASE+i*16+12,&v,2); seen(count); return;
     }
     kill(i);                                /* otherwise start a fresh record with what is left */
     if(live){ first=d[0]; more=0xffff; d[live++]=day; for(k=1;k<live && k<4;k++) more&=~((31u^(d[k]-first))<<(5*(k-1))); }
   }
   r.lat=*(volatile u32*)(FIX+8); r.lon=*(volatile u32*)(FIX+12); r.f=(u16)f; r.d1=(u16)first; r.d2=(u16)more; r.magic=MAGIC;
-  put(BASE,SLOTS,blank,&r);
+  put(BASE,SLOTS,blank,&r); seen(count);
 }
+
+/* Two spare parts of the once-a-second status message to the screen chip, both ignored by stock:
+   bit 5 of each active lockout's upper frequency byte = learned, and 5 bits beside the altitude = SEEN. */
+__attribute__((used)) u32 list_c(u32 f,u32 i){
+  volatile u8*e=ACT+i*16; u8 t=0;
+  fl_rd(rec_addr(*(volatile u16*)(e+2))+10,&t,1);
+  return (f>>7&31)|(t==TAG?32:0);
+}
+__attribute__((used)) u32 alt_c(u32 h){ return (h>>14&3)|(SEEN&31)<<2; }
+__asm__(".section .text.stub3,\"ax\",%progbits\n.syntax unified\n.thumb\n"
+".global list_hook\n.thumb_func\nlist_hook:\n mov r1,r5\n push {r4,lr}\n bl list_c\n pop {r4,pc}\n"
+".global alt_hook\n.thumb_func\nalt_hook:\n push {r1,lr}\n bl alt_c\n pop {r1,pc}\n");
 
 static void judge(volatile u8*e){
   u32 heard=e[7], close=e[6], i=*(volatile u16*)(e+2);

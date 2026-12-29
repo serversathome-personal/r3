@@ -46,7 +46,7 @@ python3 bench/core/build.py       # rebuilds the emulator core
 
 - UI and GPS chips: Nuvoton Cortex-M0, about 128 KB flash, images linked at 0. The boot loader is separate and not in the image.
 - **Cortex-M0 only.** No `CBZ`, `IT`, wide loads or hardware divide. Unaligned access faults. Compile with `-mcpu=cortex_m0`, and check the compiler emits no division or `memcpy` helpers.
-- Initial SP: UI `0x20000e28`, GPS `0x20001000`. The added UI code keeps its variables just above that, at `0x20000e80`, `0x20000e84` and `0x20000e88`. The GPS code keeps its settings at `0x20000c00`, the unused end of the stack area. RAM is random at power-up, so the settings word carries a key.
+- Initial SP: UI `0x20000e28`, GPS `0x20001000`. The added UI code keeps its variables just above that, at `0x20000e80`, `0x20000e84`, `0x20000e88` and `0x20000e8c`. The GPS code keeps its settings at `0x20000c00` and the day count at `0x20000c04`, the unused end of the stack area. RAM is random at power-up, so the settings word carries a key.
 - UI talks to the GPS chip on UART `0x40154000`, to the radar chip on `0x40150000`, and to USB on `0x40050000`. The screen is 160 × 32 on the external bus: commands at `0x60000000`, data at `0x60004000`.
 - UI settings pages start at `0x1F000`. The page at `0x1F200` has a slot stock sets up but never uses (`0x2000013c`). The extra K blocks are saved there. The update flag is near `0x1FE00`: never touch it.
 - GPS chip's external flash: lockouts `0x62000–0x67FFF`. Added: sightings ring `0x70000–0x73FFF`, do-not-learn ring `0x74000–0x75FFF`.
@@ -87,15 +87,26 @@ All hooks replace one `BL` target, except where noted.
 | UI | `0x7c90` | `0x742c` | `draw_hook` | Draw new items |
 | UI | `0x9fc2` | item load (2 instructions) | `act_hook` | Change new items |
 | UI | `0xa1fe` | `0x9a0a` | `del_hook` | Delete All Auto |
+| UI | `0x10dca`, `0x11cee` | `0x108b6` | `label_hook` | Auto Mem and Seen labels |
+| GPS | `0x38a4`, `0x3800` | shifts | `list_hook`, `alt_hook` | Learned flag and day count in the status message |
 | UI | `0x997c` | `0xb38e` | `reset_hook` | Factory reset clears the new blocks |
 
-Menu items: 22 to 24 are K blk1 to 3, 74 is Delete All Auto, 75 to 80 are K blk4 to 9, 81 is Mute Range, 82 is Auto Mute.
+Menu items: 22 to 24 are K blk1 to 3, 74 is Delete All Auto, 75 to 80 are K blk4 to 9, 81 is Mute Range, 82 is Auto Learn.
 
 ## Settings word
 
-One word, saved in the slot at `0x1F200` and copied to `0x20000e84`. Bits 20 to 31 hold the key `0x2A5`. Bits 0 to 11 are the six K blocks, 12 to 13 the mute range (0 = 400 m, 1 = 600, 2 = 200), 14 to 15 the learning days (0 = 3, 1 = 5, 2 = 2). Zero is always the default, so older saved words keep working.
+One word, saved in the slot at `0x1F200` and copied to `0x20000e84`. Bits 20 to 31 hold the key `0x2A5`. Bits 0 to 11 are the six K blocks, 12 to 13 the mute range (0 = 400 m, 1 = 600, 2 = 200), 14 to 15 the learning days (0 = 3, 1 = 5, 2 = 2, 3 = off). Zero is always the default, so older saved words keep working.
 
 The UI sends bits 12 to 15 to the GPS chip as an unlock with "frequency" `0x3040 | bits`, every 5 seconds while no alert is active, because the GPS chip forgets them at power-off.
+
+## GPS chip to UI chip
+
+The GPS chip sends a 39 byte status message once a second. The UI keeps it at `0x20000249`, starting from its third byte. It lists the ten active lockout frequencies in 7-bit halves, low halves at `+0x10` and high at `+0x1a`. This build uses bits stock ignores or never needs:
+
+- Bit 5 of a high half: this lockout was learned. A one-byte patch at UI `0x5122` masks it out of the frequency.
+- Bits 2 to 6 at `+0xc`, beside the altitude: days heard (3 bits), then a sequence number (2 bits) that changes with each new count, so an old count is never shown for a new alert.
+
+`label_hook` draws "Auto Mem" or "Seen 1/3" where stock draws "Mute Mem", and leaves every other state to stock.
 
 Sighting records are 16 bytes: position, frequency, first day, up to three more days as 5-bit offsets, and a marker. The packing means a new day only clears bits, which flash can do without an erase.
 
@@ -121,6 +132,7 @@ node bench/tests/kblocks.js                              # every block, mode and
 node bench/tests/regression.js learn manual              # learning, deleting, manual lockouts survive
 node bench/tests/suite.js unlock unlearn ka power        # unlock sticks, unlearning, Ka setting, power cut
 node bench/tests/settings.js                             # mute range, learning days, frequency match
+node bench/tests/labels.js                               # Seen, Auto Mem and Mute Mem labels
 node bench/tests/latency.js                              # alert speed, stock against modified
 node bench/tests/soak.js s3 33 25                        # random driving and buttons: build, seed, minutes
 node bench/tests/drive.js stock s3                       # six days past one signal

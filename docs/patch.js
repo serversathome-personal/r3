@@ -1,7 +1,7 @@
 /* Browser version of ../r3_mod.py, default options only. It makes one fixed file and checks
    its SHA-256 before handing it over, so it can't quietly drift from the Python one. */
 const STOCK = "d356b93a2a86511a2c4baff4fcd1472311764088fa6a0de9e492d2328a5153c3";
-const RESULT = "c54b1a5bdcc11dcc5588b3cf11c420d7e4527da105aa540b01c8892c9b6f3ef6";
+const RESULT = "d3d9d612e22a842fa75f7592d5673928699c676154033bedb139e47cf3a7f182";
 const UI = {off: 0x18, slot: 115200, key: 182, len: 115044}, GPS = {off: 0x2ba2a, slot: 25088, key: 183, len: 24988};
 const KBLOCKS = [[24050,24079],[24158,24165],[24171,24180],[24181,24193],[24205,24219],[24220,24250]];
 
@@ -57,11 +57,14 @@ async function build(fw) {
   hook(u, 0x804e, 0x7c9e, U.nav_hook); hook(u, 0x8096, 0x7c9e, U.nav_hook);
   hook(u, 0x7c90, 0x742c, U.draw_hook); hook(u, 0xa1fe, 0x9a0a, U.del_hook);
   hook(u, 0xca12, 0xc24c, U.accept_hook); hook(u, 0x997c, 0xb38e, U.reset_hook);
+  hook(u, 0x10dca, 0x108b6, U.label_hook); hook(u, 0x11cee, 0x108b6, U.label_hook);
+  put(g, 0x38a4, "8004400e", bl(0x38a4, G.list_hook)); put(g, 0x3800, "0004800f", bl(0x3800, G.alt_hook));
+  need(uv.getUint16(0x5122, true) === 0x227f, "code at 0x5122"); uv.setUint16(0x5122, 0x221f, true);
   put(u, 0x9fc2, "d6480078", bl(0x9fc2, U.act_hook));
   for (const [v, list] of [[uv, TIGHT_UI], [gv, TIGHT_GPS]]) for (const [at, old, now] of list) { need(v.getUint16(at, true) === old, "code at 0x" + at.toString(16)); v.setUint16(at, now, true); }
   KBLOCKS.forEach(([lo, hi], i) => { uv.setUint16(U.kblocks + 4*i, lo, true); uv.setUint16(U.kblocks + 4*i + 2, hi, true); });
   uv.setUint32(U.learn_bands, 0x17, true);
-  const uiVer = 965, gpsVer = 925;
+  const uiVer = 966, gpsVer = 926;
   need(uv.getUint32(0x100, true) === (3 << 10 | 166) && gv.getUint32(0x100, true) === 122, "version words");
   uv.setUint32(0x100, 3 << 10 | uiVer, true); gv.setUint32(0x100, gpsVer, true);
   const head = fw.slice(0, UI.off), hv = view(head);

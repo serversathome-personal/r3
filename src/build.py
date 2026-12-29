@@ -9,7 +9,7 @@ def b(src,out,addr,*d):
     e=ELFFile(open(out+'.elf','rb')); sy={s.name:s['st_value']&~1 for s in e.get_section_by_name('.symtab').iter_symbols() if s.name in NAMES}
     assert e.get_section_by_name('.data') is None or e.get_section_by_name('.data')['sh_size']==0
     x=e.get_section_by_name('.text').data(); assert e.get_section_by_name('.text')['sh_addr']==addr; open(out+'.bin','wb').write(x); print(out,len(x),{k:hex(v) for k,v in sy.items()}); return sy
-NAMES={'add_hook','del_dispatch','release_hook','compact_hook','cycle','block_hook','nav_hook','draw_hook','act_hook','accept_hook','del_hook','reset_hook','kblocks','learn_bands','mute_r1','mute_r0','delete_r1','delete_r0','release_r6'}
+NAMES={'add_hook','del_dispatch','release_hook','compact_hook','cycle','block_hook','nav_hook','draw_hook','act_hook','accept_hook','del_hook','reset_hook','kblocks','learn_bands','list_hook','alt_hook','label_hook','mute_r1','mute_r0','delete_r1','delete_r0','release_r6'}
 r=dict(g=b('gps.c','gps',25036,'-DLEARN_M=250','-DCOUNT_ADDR=0x2000003c'),u=b('ui.c','ui',115044))
 json.dump(r,open('syms.json','w'))
 

@@ -119,7 +119,7 @@ def slot(n):
 # K blk4 to K blk9: ranges where car sensors are commonly reported. Nothing near 24.125 or 24.150 GHz, where K police guns are centred.
 KBLOCKS = [(24050,24079),(24158,24165),(24171,24180),(24181,24193),(24205,24219),(24220,24250)]
 
-def patch(fw, mute, release, extras=True, ka=True, kblocks=KBLOCKS, build=5):
+def patch(fw, mute, release, extras=True, ka=True, kblocks=KBLOCKS, build=6):
     if not 0 <= build <= 9:
         sys.exit("build must be 0 to 9")
     if not 200 <= mute < release <= 2000:
@@ -148,6 +148,12 @@ def patch(fw, mute, release, extras=True, ka=True, kblocks=KBLOCKS, build=5):
         hook(u, 0xaae4, 0xa65a, U["block_hook"])
         hook(u, 0x804e, 0x7c9e, U["nav_hook"]); hook(u, 0x8096, 0x7c9e, U["nav_hook"])
         hook(u, 0x7c90, 0x742c, U["draw_hook"]); hook(u, 0xa1fe, 0x9a0a, U["del_hook"])
+        for site in (0x10dca, 0x11cee): hook(u, site, 0x108b6, U["label_hook"])
+        # Spare bits of the GPS chip's status message carry "learned" and the day count; the screen chip then masks the first.
+        for img, at, old, new in [(g, 0x38a4, "8004400e", bl(0x38a4, G["list_hook"])), (g, 0x3800, "0004800f", bl(0x3800, G["alt_hook"])),
+                                  (u, 0x5122, "7f22", bytes([0x1f, 0x22]))]:
+            assert img[at:at+len(new)].hex() == old, hex(at)
+            img[at:at+len(new)] = new
         for img, at, old, new in [(u, *t) for t in TIGHT_UI] + [(g, *t) for t in TIGHT_GPS]:
             assert struct.unpack_from("<H", img, at)[0] == old, hex(at)
             struct.pack_into("<H", img, at, new)
@@ -189,7 +195,7 @@ if __name__ == "__main__":
     p.add_argument("--mute", type=int, default=400); p.add_argument("--release", type=int, default=475)
     p.add_argument("--radius-only", action="store_true"); p.add_argument("--no-ka", action="store_true")
     p.add_argument("--kblock", action="append")
-    p.add_argument("--build", type=int, default=5, help="0-9; change it each time you rebuild with new options")
+    p.add_argument("--build", type=int, default=6, help="0-9; change it each time you rebuild with new options")
     a = p.parse_args()
     kb = parse_kblocks(a.kblock)
     if not a.radius_only and (a.mute, a.release) != (400, 475):
