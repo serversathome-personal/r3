@@ -2,7 +2,7 @@
 
 Custom firmware for the **original-hardware Uniden R3**, built on Uniden's own v1.66 (UI 166, DSP 222, GPS 122). It adds functions, not themes. The radar chip's code is untouched, so detection range is exactly what Uniden shipped.
 
-> **Read this first.** This is unofficial and not made or approved by Uniden. A bad flash can brick a detector. It has been flashed successfully on **one** R3. Radar detectors are illegal in some places, including in vehicles in Virginia and Washington, DC. Check your local law.
+> **Read this first.** This is unofficial and not made or approved by Uniden. A bad flash can brick a detector. The previous version (964. 222. 924) was flashed successfully on **one** R3. The current one (965. 222. 925) has passed the emulator tests but is not yet confirmed on a real detector. Radar detectors are illegal in some places, including in vehicles in Virginia and Washington, DC. Check your local law.
 
 ## Will it work on mine?
 
@@ -118,7 +118,7 @@ Why **Weak**: car blind-spot sensors usually show few bars, and a strong signal 
 
 - In an emulator that runs the real main-chip and GPS-chip programs together: every block in every mode, learning, unlearning, unlocking, power cuts, menu order, factory reset, alert speed against stock, and random driving with button presses.
 - Through the update tool's own decompiled file checks.
-- On one real R3: it flashes, starts and gets a GPS fix.
+- On one real R3, with the previous version (964. 222. 924): it flashes and starts. An earlier build also got a GPS fix there.
 
 The emulator cannot prove how the detector's loader behaves or how it receives real radar.
 
