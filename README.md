@@ -2,7 +2,7 @@
 
 Custom firmware for the **original-hardware Uniden R3**, built on Uniden's own v1.66 (UI 166, DSP 222, GPS 122). It adds functions, not themes. The radar chip's code is untouched, so detection range is exactly what Uniden shipped.
 
-> **Read this first.** This is unofficial and not made or approved by Uniden. A bad flash can brick a detector. The previous version (965. 222. 925) was flashed successfully on **one** R3. The current one (966. 222. 926) has passed the emulator tests but is not yet confirmed on a real detector. Radar detectors are illegal in some places, including in vehicles in Virginia and Washington, DC. Check your local law.
+> **Read this first.** This is unofficial and not made or approved by Uniden. A bad flash can brick a detector. This version (966. 222. 926) has been flashed successfully on **one** R3. Radar detectors are illegal in some places, including in vehicles in Virginia and Washington, DC. Check your local law.
 
 ## Will it work on mine?
 
@@ -128,7 +128,7 @@ All nine blocks. K blk1 to K blk3 are Uniden's own, and their ranges here were r
 
 - In an emulator that runs the real main-chip and GPS-chip programs together: every block in every mode, learning, unlearning, unlocking, power cuts, menu order, factory reset, alert speed against stock, and random driving with button presses.
 - Through the update tool's own decompiled file checks.
-- On one real R3, with the previous version (965. 222. 925): it flashes, starts, gets a GPS fix and keeps its new settings. Automatic learning takes several days of driving, so that part has only been tested in the emulator so far.
+- On one real R3: it flashes, starts, gets a GPS fix and keeps its new settings. Automatic learning takes several days of driving, so that part has only been tested in the emulator so far.
 
 The emulator cannot prove how the detector's loader behaves or how it receives real radar.
 
