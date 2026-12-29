@@ -34,7 +34,7 @@ There is no ready-made firmware here because almost all of it is Uniden's copyri
 1. Unplug the detector's power cord. Use only the USB cable, and never disconnect it during an update.
 2. **Rehearse with stock.** Open the R Series Tool, click **Start Update**, tick **Recovery Mode**, and update. If this fails, stop.
 3. Click **Download Files**, open `R3_radius_only.bin`, and click **Start Download**. The version should read **166. 222. 911**. Restart the detector several times and wait for "GPS Connected".
-4. Do the same with `R3_full.bin`. The version should read **964. 222. 924**.
+4. Do the same with `R3_full.bin`. The version should read **965. 222. 925**.
 
 ### 3. Set your K blocks
 
@@ -46,12 +46,27 @@ Open Uniden's 1.66 file in **Download Files** and flash it the same way. **Start
 
 ## What it does
 
-### 1. Wider GPS lockouts
-Saved mutes ("Mute Memory") now cover about **400 m** instead of 200 m. This includes mutes you saved before flashing. Moving away ends the mute at 475 m instead of 250 m.
+### 1. Wider GPS lockouts, set in the menu
+Saved mutes ("Mute Memory") now cover about **400 m** instead of 200 m. This includes mutes you saved before flashing. A new menu item, **Mute Range**, changes it for every lockout at once:
+
+| Mute Range | Mutes within | Ends beyond |
+|---|---|---|
+| 200m | 200 m, as stock | 250 m |
+| 400m (default) | 400 m | 475 m |
+| 600m | 600 m | 675 m |
+
+### Lockouts match a much narrower frequency
+Stock lockouts also silence nearby frequencies, so a door opener saved at 24.124 GHz would silence a police gun at 24.150. Here a lockout covers only its own frequency and a little drift. This applies to lockouts you save by hand, learned ones, and any you already had.
+
+| Band | Stock | This firmware |
+|---|---|---|
+| K | about 30 MHz either way | about 10 MHz |
+| X | about 50 MHz | about 10 MHz |
+| Ka | about 100 MHz | about 20 MHz |
 
 ### 2. Automatic lockouts
 - An X, K or Ka alert that lasts about a second is noted with its position and frequency.
-- When the same signal is heard within 250 m of that spot on **three different days** inside 30 days, it becomes a normal lockout and shows "Mute Mem".
+- When the same signal is heard within 250 m of that spot on **three different days** inside 30 days, it becomes a normal lockout and shows "Mute Mem". A new menu item, **Auto Mute**, changes that to 2, 3 or 5 days.
 - **Ka is learned only if Mute Memory for Ka is turned on** in the menu. It is off by default.
 - MRCD/MRCT, laser, and anything muted by a K block are never learned.
 - Learning pauses at 480 saved lockouts so it cannot push out the ones you saved by hand (the detector holds 500).
@@ -63,7 +78,7 @@ Pass within 120 m of a *learned* lockout on two different days without hearing t
 Unlock a spot by hand (press Mute twice during a muted alert) and that frequency is not relearned within 800 m, until you use Delete All Auto or make about 85 more unlocks.
 
 ### 5. "Delete All Auto?"
-A new menu item, right after "Delete All Mute?". It clears everything the detector learned by itself and keeps your manual lockouts.
+A new menu item, right after "Delete All Mute?" and just before Mute Range and Auto Mute. It clears everything the detector learned by itself and keeps your manual lockouts.
 
 ### 6. Six extra K blocks
 K blk4 to K blk9 come right after Uniden's K blk3 in the menu. Each has its own setting:
@@ -94,8 +109,9 @@ Why **Weak**: car blind-spot sensors usually show few bars, and a strong signal 
 
 ## Limits to know about
 
-- It cannot tell a door opener from a police radar that sits in the same place on the same frequency for three days. If a known speed trap goes quiet, unlock it.
-- A wider lockout also mutes a real radar on that frequency over a larger area.
+- It cannot tell a door opener from a police radar that sits in the same place on almost the same frequency for three days. If a known speed trap goes quiet, unlock it.
+- A wider lockout also mutes a real radar within about 10 MHz (20 on Ka) over a larger area.
+- A door opener that drifts more than that alerts again. Save it once more, or let the detector learn it.
 - Auto lockouts need a GPS fix.
 
 ## How it was tested
@@ -119,7 +135,7 @@ The emulator cannot prove how the detector's loader behaves or how it receives r
 
 ## Advanced: build it with Python
 
-Use this to change the lockout distance or K block ranges, or to turn off Ka learning. It needs Python 3 and nothing else.
+Use this to change the K block ranges or to turn off Ka learning. It needs Python 3 and nothing else.
 
 ```
 python3 r3_mod.py R3_v166.222.122_db261110.bin R3_radius_only.bin --radius-only --build 1
@@ -130,9 +146,9 @@ python3 r3_mod.py R3_v166.222.122_db261110.bin R3_full.bin
 |---|---|---|
 | Uniden's 1.66 | `d356b93a2a86511a2c4baff4fcd1472311764088fa6a0de9e492d2328a5153c3` | 166. 222. 122 |
 | Radius only | `956498dd6c0ea2ce868442b47aa732166ce511703fa39d609e786c3f5727a7e6` | 166. 222. 911 |
-| Full | `b30c9a577e3ed90a55cb51b03311ef09b700681e866dd4ad7d07cc4a194fc17b` | 964. 222. 924 |
+| Full | `c54b1a5bdcc11dcc5588b3cf11c420d7e4527da105aa540b01c8892c9b6f3ef6` | 965. 222. 925 |
 
-Options: `--mute` and `--release` (metres), `--no-ka`, `--kblock 5=24.158-24.165` to change a range. Add `--build 5` (then 6, and so on, up to 9) each time you change options, or Uniden's updater sees the same version and skips it.
+Options: `--no-ka`, `--kblock 5=24.158-24.165` to change a range. Add `--build 6` (then 7, and so on, up to 9) each time you change options, or Uniden's updater sees the same version and skips it.
 
 ## What's here
 

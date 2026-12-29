@@ -27,7 +27,10 @@ typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32;
 #define STORE (*(volatile u32*)0x20000040)
 #define FIRST (*(volatile u16*)0x20000044)
 #define NEXT  (*(volatile u16*)0x20000046)
-#define RELEASE_M (*(volatile int*)REL_ADDR)
+/* Menu settings, sent by the UI chip every few seconds. Kept at the far end of the stack area, which stock clears at
+   power-up and never gets near; without the key everything is at its default. */
+#define CFG (*(volatile u32*)0x20000c00)
+#define CFG_KEY 0x5e771e00u
 #define BAN 0xB10Cu
 #define BANS 0x74000u          /* owner-unlocked spots, kept apart so new sightings never push them out */
 #define BAN_SLOTS 512u
@@ -39,7 +42,12 @@ typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32;
 #define SLOTS 1024u
 #define MAGIC 0xA55Au
 struct rec { u32 lat, lon; u16 f, d1, d2, magic; };
-static int near_f(u32 a, u32 f){ int t = f<1500?5: f<2500?3:10; int d=(int)a-(int)f; return d<=t && -d<=t; }
+static u32 cfg(void){ u32 v=CFG; return (v&~31u)==CFG_KEY?v&31u:0; }     /* bits 0-1 distance, 2-3 days */
+/* same signal: X and K within 10 MHz, Ka 20. Must agree with TIGHT in the patcher, which narrows the stock checks */
+static int near_f(u32 a, u32 f){ int t=f<3000?1:2, d=(int)a-(int)f; return d<=t && -d<=t; }
+__attribute__((used)) int mute_m(void){ u32 d=cfg()&3; return d==1?600:d==2?200:400; }
+__attribute__((used)) int release_m(void){ u32 d=cfg()&3; return d==1?675:d==2?250:475; }
+static u32 need_days(void){ u32 d=cfg()>>2&3; return d==1?5:d==2?2:3; }
 
 
 static u32 rec_addr(u32 i){ return rec_base(i,STORE)+rec_slot(i)*16+0x1f0; }
@@ -63,8 +71,7 @@ static void delete_auto(void){
 }
 
 static int blank_slot(const struct rec*r){ return r->magic==0xffff && r->f==0xffff && r->lat==0xffffffff && r->lon==0xffffffff; }
-static int same_spot(const struct rec*r,u32 f,int radius){
-  if(!near_f(r->f,f)) return 0;
+static int same_spot(const struct rec*r,int radius){
   int y=lat_m(fsub(r->lat,*(volatile u32*)(FIX+8))); if(y>radius||y<-radius) return 0;
   int x=lon_m(fsub(r->lon,*(volatile u32*)(FIX+12)),*(volatile u32*)(FIX+16)); if(x>radius||x<-radius) return 0;
   return dist_m(y,x)<=radius;
@@ -97,6 +104,7 @@ static void ban_here(void){
 __attribute__((used)) void del_dispatch(void){
   u32 f=FREQ;
   if(!(f&0x2000)){ ban_here(); manual_del(); return; }
+  if((f&0x3fc0)==0x3040){ CFG=CFG_KEY|(f&31); return; }      /* settings */
   u32 seen_only=f&0x1000;
   f&=0xfff; FREQ=(u16)f;
   if(!f){ delete_auto(); return; }
@@ -108,29 +116,36 @@ __attribute__((used)) void del_dispatch(void){
   for(u32 i=0;i<BAN_SLOTS;i++){             /* whole list first: an unlock always wins */
     if(!(i&63)) wdt();
     fl_rd(BANS+i*16,&r,16);
-    if(r.magic==BAN && same_spot(&r,f,BAN_M)) return;
+    if(r.magic==BAN && near_f(r.f,f) && same_spot(&r,BAN_M)) return;
   }
-  u32 day=today(), d1=day, d2=0xffff; int blank=-1;
+  u32 day=today(), first=day, more=0xffff; int blank=-1;
   for(u32 i=0;i<SLOTS;i++){
     if(!(i&63)) wdt();
     fl_rd(BASE+i*16,&r,16);
     if(blank_slot(&r)){ if(blank<0) blank=(int)i; continue; }
-    if(r.magic!=MAGIC || !same_spot(&r,f,LEARN_M)) continue;
-    if(r.d1==day||r.d2==day) return;        /* one count per day */
-    if(day-r.d1>WINDOW){                    /* first sighting too old (or clock went backwards): start over */
+    if(r.magic!=MAGIC || !near_f(r.f,f) || !same_spot(&r,LEARN_M)) continue;
+    /* days so far: the first, then up to three more. New records pack those as 5-bit offsets, 31 = not yet;
+       records from builds up to 4 hold one plain day number, which has its top bit clear until 2089. */
+    u32 d[4], n=0, k; d[n++]=r.d1;
+    if(r.d2&0x8000){ for(k=0;k<15;k+=5){ u32 o=r.d2>>k&31; if(o!=31) d[n++]=r.d1+o; } }
+    else d[n++]=r.d2;
+    for(k=0;k<n;k++) if(d[k]==day) return;  /* one count per day */
+    u32 live=0; for(k=0;k<n;k++) if(day-d[k]<=WINDOW) d[live++]=d[k];     /* forget old ones, and any from the future */
+    if(live+1>=need_days()){
+      if(STORED>=480 || NACT>=10) return;   /* never push out a saved lockout */
       kill(i);
-      if(r.d2!=0xffff && day-r.d2<=WINDOW){ d1=r.d2; d2=day; }
-      continue;
+      save_lockout();
+      { u8 t=TAG; fl_wr(rec_addr(NEXT-1u)+10,&t,1); }
+      clear_last(); *(volatile u8*)(ACT+(NACT-1u)*16+7)=1;
+      return;
     }
-    if(r.d2==0xffff){ u16 d=(u16)day; fl_wr(BASE+i*16+12,&d,2); return; }
-    if(STORED>=480 || NACT>=10) return;     /* never push out a saved lockout */
-    kill(i);
-    save_lockout();
-    { u8 t=TAG; fl_wr(rec_addr(NEXT-1u)+10,&t,1); }
-    clear_last(); *(volatile u8*)(ACT+(NACT-1u)*16+7)=1;
-    return;
+    if(live==n && r.d2&0x8000){             /* room in the same record: writing only clears bits */
+      u16 v=(u16)(r.d2&~((31u^(day-r.d1))<<(5*(n-1)))); fl_wr(BASE+i*16+12,&v,2); return;
+    }
+    kill(i);                                /* otherwise start a fresh record with what is left */
+    if(live){ first=d[0]; more=0xffff; d[live++]=day; for(k=1;k<live && k<4;k++) more&=~((31u^(d[k]-first))<<(5*(k-1))); }
   }
-  r.lat=*(volatile u32*)(FIX+8); r.lon=*(volatile u32*)(FIX+12); r.f=(u16)f; r.d1=(u16)d1; r.d2=(u16)d2; r.magic=MAGIC;
+  r.lat=*(volatile u32*)(FIX+8); r.lon=*(volatile u32*)(FIX+12); r.f=(u16)f; r.d1=(u16)first; r.d2=(u16)more; r.magic=MAGIC;
   put(BASE,SLOTS,blank,&r);
 }
 
@@ -164,7 +179,7 @@ __attribute__((used)) void release_hook(void){
     int x=lon_m(fsub(*(volatile u32*)(e+12),*(volatile u32*)(FIX+12)),*(volatile u32*)(FIX+16));
     int d=dist_m(y,x);
     if(d<=NEAR_M) e[6]=1;
-    if(d>RELEASE_M){ judge(e); *(volatile u16*)(e+6)=0; }
+    if(d>release_m()){ judge(e); *(volatile u16*)(e+6)=0; }
   }
   stock_release();
 }
@@ -176,3 +191,14 @@ __attribute__((used)) void compact_c(u32 dst,const void*buf,u32 n,u32 src){
   if(x[0]==TAG) fl_wr(dst+10,x,6);
 }
 __asm__(".section .text.stub,\"ax\",%progbits\n.syntax unified\n.thumb\n.global compact_hook\n.thumb_func\ncompact_hook:\n mov r3,r4\n push {r4,lr}\n bl compact_c\n pop {r4,pc}\n");
+
+/* Radius checks. Each replaces a compare and branch: returning normally runs the branch after it, returning 2 bytes on skips it. */
+__asm__(".section .text.stub2,\"ax\",%progbits\n.syntax unified\n.thumb\n"
+".global mute_r1\n.thumb_func\nmute_r1:\n mov r0,r1\n"
+".global mute_r0\n.thumb_func\nmute_r0:\n push {r1,r4,lr}\n mov r4,r0\n bl mute_m\n b 1f\n"
+".global delete_r1\n.thumb_func\ndelete_r1:\n mov r0,r1\n"
+".global delete_r0\n.thumb_func\ndelete_r0:\n push {r1,r4,lr}\n mov r4,r0\n bl release_m\n"
+"1: cmp r4,r0\n bgt 3f\n"
+"2: ldr r0,[sp,#8]\n adds r0,#2\n str r0,[sp,#8]\n"
+"3: pop {r1,r4,pc}\n"
+".global release_r6\n.thumb_func\nrelease_r6:\n push {r1,r4,lr}\n bl release_m\n cmp r6,r0\n bgt 2b\n b 3b\n");

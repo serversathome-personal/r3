@@ -3,7 +3,7 @@
 const STOCK = "d356b93a2a86511a2c4baff4fcd1472311764088fa6a0de9e492d2328a5153c3";
 const RESULT = {
   radius: "956498dd6c0ea2ce868442b47aa732166ce511703fa39d609e786c3f5727a7e6",
-  full: "b30c9a577e3ed90a55cb51b03311ef09b700681e866dd4ad7d07cc4a194fc17b",
+  full: "c54b1a5bdcc11dcc5588b3cf11c420d7e4527da105aa540b01c8892c9b6f3ef6",
 };
 const UI = {off: 0x18, slot: 115200, key: 182, len: 115044}, GPS = {off: 0x2ba2a, slot: 25088, key: 183, len: 24988};
 const KBLOCKS = [[24050,24079],[24158,24165],[24171,24180],[24181,24193],[24205,24219],[24220,24250]];
@@ -37,7 +37,10 @@ function stubs() {                            /* the radius checks; see cave() i
   const h = [0x1C08,0x4A09,0xE001,0x1C08,0x4A08,0x4290,0xDC02,0x4673,0x1C9B,0x4718,0x4770,0x4A05,0x4296,0xDCF8,0x4770,0x46C0,0x46C0,0x46C0,0x46C0,0x46C0];
   const o = new Uint8Array(0x30), v = view(o); h.forEach((x, i) => v.setUint16(2*i, x, true)); v.setInt32(0x28, MUTE, true); v.setInt32(0x2c, RELEASE, true); return o;
 }
-const SITES = [[0x3cfe,"c82900dd",0],[0x3e36,"c82900dd",0],[0x3e48,"c82800dd",2],[0x3b86,"fa2e00dc",0x16],[0x3a98,"fa2900dd",6],[0x3af0,"fa2900dd",6],[0x3b02,"fa2800dd",8]];
+const SITES = [[0x3cfe,"c82900dd",0,"mute_r1"],[0x3e36,"c82900dd",0,"mute_r1"],[0x3e48,"c82800dd",2,"mute_r0"],[0x3b86,"fa2e00dc",0x16,"release_r6"],[0x3a98,"fa2900dd",6,"delete_r1"],[0x3af0,"fa2900dd",6,"delete_r1"],[0x3b02,"fa2800dd",8,"delete_r0"]];
+/* narrower frequency match for lockouts; see TIGHT_UI and TIGHT_GPS in r3_mod.py */
+const TIGHT_UI = [[0xa9cc,0x2105,0x2101],[0xa9f2,0x2103,0x2101],[0xaa2c,0x2103,0x2101],[0xaa5e,0x210a,0x2102],[0xaa90,0x210a,0x2102],[0xab42,0x2803,0x2801],[0xab52,0x2803,0x2801],[0xab76,0x2805,0x2801],[0xab86,0x2805,0x2801],[0xabb6,0x280a,0x2802],[0xac42,0x280a,0x2802]];
+const TIGHT_GPS = [[0x396a,0x1f60,0x1e60],[0x396e,0x1d60,0x1c60],[0x3984,0x1ee0,0x1e60],[0x3988,0x1ce0,0x1c60],[0x3a24,0x380a,0x3802],[0x3a28,0x3014,0x3004]];
 
 function pad(b) {                             /* the updater sizes a section as (n // 512 + 1) * 512 */
   const o = new Uint8Array((Math.floor(b.length / 512) + 1) * 512).fill(255); need(o.length < 0x1F000, "size"); o.set(b); return o;
@@ -50,7 +53,7 @@ async function build(fw, kind) {
   let g = decode(fw.slice(GPS.off, GPS.off + GPS.slot), GPS.key).slice(0, GPS.len), u = decode(fw.slice(UI.off, UI.off + UI.slot), UI.key).slice(0, UI.len);
   g = join([g, stubs(), full ? unb64(PAYLOAD.gps.code) : new Uint8Array()]);
   if (full) u = join([u, unb64(PAYLOAD.ui.code)]);
-  for (const [at, old, to] of SITES) put(g, at, old, bl(at, GPS.len + to));
+  for (const [at, old, to, name] of SITES) put(g, at, old, bl(at, full ? G[name] : GPS.len + to));
   const gv = view(g), uv = view(u);
   if (full) {
     hook(g, 0x4d88, 0x4cb8, G.add_hook); hook(g, 0x4da6, 0x4d18, G.del_dispatch);
@@ -60,10 +63,11 @@ async function build(fw, kind) {
     hook(u, 0x7c90, 0x742c, U.draw_hook); hook(u, 0xa1fe, 0x9a0a, U.del_hook);
     hook(u, 0xca12, 0xc24c, U.accept_hook); hook(u, 0x997c, 0xb38e, U.reset_hook);
     put(u, 0x9fc2, "d6480078", bl(0x9fc2, U.act_hook));
+    for (const [v, list] of [[uv, TIGHT_UI], [gv, TIGHT_GPS]]) for (const [at, old, now] of list) { need(v.getUint16(at, true) === old, "code at 0x" + at.toString(16)); v.setUint16(at, now, true); }
     KBLOCKS.forEach(([lo, hi], i) => { uv.setUint16(U.kblocks + 4*i, lo, true); uv.setUint16(U.kblocks + 4*i + 2, hi, true); });
     uv.setUint32(U.learn_bands, 0x17, true);
   }
-  const uiVer = full ? 964 : 166, gpsVer = full ? 924 : 911;
+  const uiVer = full ? 965 : 166, gpsVer = full ? 925 : 911;
   need(uv.getUint32(0x100, true) === (3 << 10 | 166) && gv.getUint32(0x100, true) === 122, "version words");
   uv.setUint32(0x100, 3 << 10 | uiVer, true); gv.setUint32(0x100, gpsVer, true);
   const head = fw.slice(0, UI.off), hv = view(head);

@@ -24,17 +24,20 @@ typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32;
 #define W(a) (*(volatile u32*)(a))
 #define TMR W(0x20000e80)
 #define KSET W(0x20000e84)
+#define CTMR W(0x20000e88)
 #define SLOT ((void*)0x2000013c)     /* settings slot stock R3 firmware sets up but never uses */
 #define KEY 0x2a500000u              /* marks the word as ours; anything else reads as "all Off" */
 #define FONT B(W(0x20000158)+0xe)
 #define ITEM 74
 #define NK 6
 #define K0 75
+#define S0 81                        /* Mute Range, Auto Mute */
+#define NS 2
 enum { OFF, ON, WEAK, MUTE };
 __attribute__((section(".text.entry"),used)) const volatile u16 kblocks[2*NK]={0};
 __attribute__((used)) const volatile u32 learn_bands=0x17;
 
-/* two bits per block. RAM copy is read back from the settings page whenever it does not carry the key (power-up). */
+/* two bits per block, then bits 12-13 mute range, 14-15 days to learn; 0 is the default for each. RAM copy is read back from the settings page whenever it does not carry the key (power-up). */
 static u32 kset(void){
   u32 v=KSET;
   if((v&0xfff00000u)!=KEY){ v=set_read(SLOT); if((v&0xfff00000u)!=KEY) v=KEY; KSET=v; }
@@ -47,9 +50,12 @@ static u32 kmode(u32 f){
 }
 __attribute__((used)) void cycle(void){
   stock_cycle();
-  u32 band=H(0x20000024);
+  u32 band=H(0x20000024), dt=H(0x20000624), c=CTMR+dt;
+  if(B(0x20000029)){ if(c>2000) c=2000; }        /* never while an alert may be sending a lock or unlock */
+  else if(c>=5000){ c=0; if(B(0x200004fe)==1) send_freq(0xa2,(0x3040u|(kset()>>12&15))*10); }
+  CTMR=c;
   if(B(0x200004fe)!=1 || B(0x2000026e)!=1 || !B(0x20000029) || !(band&0x17u) || (band&~0x17u)){ TMR=3000; return; }
-  u32 t=TMR+H(0x20000624);
+  u32 t=TMR+dt;
   if(t>=(B(0x200000aa)?3200u:4000u)){
     u32 f=H(0x2000002c)+81920u;
     if(B(0x20000514) || !(band&learn_bands) || (!(band&6) && B(0x2000054b)!=1)) f+=40960u;   /* heard, but do not learn */
@@ -68,12 +74,13 @@ __attribute__((used)) int block_hook(void){
   return (H(0x20000024)&2) && kmode(H(0x2000002c))==MUTE;
 }
 __attribute__((used)) u32 nav_hook(u32 cur,u32 next){
-  if(cur==ITEM) return next?stock_nav(69,1):69;
+  if(cur==ITEM) return next?S0:69;
+  if(cur>=S0){ if(next) return cur==S0+NS-1?stock_nav(69,1):cur+1; return cur==S0?ITEM:cur-1; }
   if(cur==69 && next) return ITEM;
   if(cur>=K0){ if(next) return cur==K0+NK-1?25:cur+1; return cur==K0?24:cur-1; }
   u32 r=stock_nav(cur,next);
   if(next){ if(cur==24 && r==25) return K0; }
-  else { if(r==69) return ITEM; if(cur==25 && r==24) return K0+NK-1; }
+  else { if(r==69) return S0+NS-1; if(cur==25 && r==24) return K0+NK-1; }
   return r;
 }
 static void put(char*p,u32 mhz){ u32 r=mhz-24000; p[0]='2'; p[1]='4'; p[2]='.'; p[3]='0'; p[4]='0'; volatile char*q=p; while(r>=100){ r-=100; q[3]++; } while(r>=10){ r-=10; q[4]++; } p[5]='0'+r; p[6]=0; }
@@ -81,6 +88,12 @@ __attribute__((used)) u32 draw_hook(void){
   u32 it=B(0x200004fc);
   if(it<ITEM) return stock_draw();
   if(it==ITEM){ draw_line("Delete All Auto?"); return 0; }
+  if(it>=S0){
+    u32 v=kset();
+    if(it==S0){ v=v>>12&3; draw_line(v==1?"Mute Range:600m":v==2?"Mute Range:200m":"Mute Range:400m"); }
+    else { v=v>>14&3; draw_line(v==1?"Auto Mute:5days":v==2?"Auto Mute:2days":"Auto Mute:3days"); }
+    return 0;
+  }
   it-=K0; if(it>=NK) return 0;
   u32 m=(kset()>>(2*it))&3, n=it+4, x=m==MUTE?6:m==WEAK?4:14;
   char s[8]; s[0]='K'; s[1]=' '; s[2]='b'; s[3]='l'; s[4]='k'; s[5]='0'+n; s[6]=0;
@@ -98,6 +111,12 @@ __attribute__((used)) u32 act_hook(void){
   if(it<K0+NK){
     u32 s=2*(it-K0), v=kset(), m=(v>>s)+1&3;
     v=(v&~(3u<<s))|m<<s; KSET=v; set_append(v,SLOT);
+    if(B(0x20000501)) beep();
+  }
+  else if(it<S0+NS){
+    u32 v=kset(), s=it==S0?12:14, m=(v>>s&3)+1; if(m>2) m=0;
+    v=(v&~(3u<<s))|m<<s;
+    KSET=v; set_append(v,SLOT); CTMR=4000;
     if(B(0x20000501)) beep();
   }
   return 255;                                 /* the table's own "do nothing, redraw" entry */

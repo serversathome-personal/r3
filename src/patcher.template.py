@@ -97,6 +97,17 @@ GPS_SYM = @GS@
 UI_CODE = "@UC@"
 UI_SYM = @US@
 
+# How close a signal must be to a lockout's frequency, in steps of 10 MHz. Stock: X 5, K 3, Ka 10. Here: X 1, K 1, Ka 2,
+# so a door opener's lockout can't silence a police gun nearby. (address, stock instruction, new instruction)
+TIGHT_UI = [(0xa9cc, 0x2105, 0x2101), (0xa9f2, 0x2103, 0x2101), (0xaa2c, 0x2103, 0x2101),      # match: X, K, MRCD
+            (0xaa5e, 0x210a, 0x2102), (0xaa90, 0x210a, 0x2102),                                # match: Ka, Ka POP
+            (0xab42, 0x2803, 0x2801), (0xab52, 0x2803, 0x2801),                                # 5 seconds after a match: K
+            (0xab76, 0x2805, 0x2801), (0xab86, 0x2805, 0x2801),                                #   X
+            (0xabb6, 0x280a, 0x2802), (0xac42, 0x280a, 0x2802)]                                #   Ka
+TIGHT_GPS = [(0x396a, 0x1f60, 0x1e60), (0x396e, 0x1d60, 0x1c60),                               # what an unlock removes: X
+             (0x3984, 0x1ee0, 0x1e60), (0x3988, 0x1ce0, 0x1c60),                               #   K
+             (0x3a24, 0x380a, 0x3802), (0x3a28, 0x3014, 0x3004)]                               #   Ka
+
 def hook(img, site, old, new):
     assert img[site:site+4] == bl(site, old), hex(site)
     img[site:site+4] = bl(site, new)
@@ -108,7 +119,7 @@ def slot(n):
 # K blk4 to K blk9: ranges where car sensors are commonly reported. Nothing near 24.125 or 24.150 GHz, where K police guns are centred.
 KBLOCKS = [(24050,24079),(24158,24165),(24171,24180),(24181,24193),(24205,24219),(24220,24250)]
 
-def patch(fw, mute, release, extras=True, ka=True, kblocks=KBLOCKS, build=4):
+def patch(fw, mute, release, extras=True, ka=True, kblocks=KBLOCKS, build=5):
     if not 0 <= build <= 9:
         sys.exit("build must be 0 to 9")
     if not 200 <= mute < release <= 2000:
@@ -124,7 +135,7 @@ def patch(fw, mute, release, extras=True, ka=True, kblocks=KBLOCKS, build=4):
     g += cave(mute, release)
     for a, old, kind in SITES:
         assert g[a:a+4] == bytes.fromhex(old), hex(a)
-        g[a:a+4] = bl(a, CAVE + ENTRY[kind])
+        g[a:a+4] = bl(a, GPS_SYM[kind] if extras else CAVE + ENTRY[kind])   # full build: distance comes from the menu
     ulen = UI_LEN
     if extras:
         del u[UI_LEN:]
@@ -137,6 +148,9 @@ def patch(fw, mute, release, extras=True, ka=True, kblocks=KBLOCKS, build=4):
         hook(u, 0xaae4, 0xa65a, U["block_hook"])
         hook(u, 0x804e, 0x7c9e, U["nav_hook"]); hook(u, 0x8096, 0x7c9e, U["nav_hook"])
         hook(u, 0x7c90, 0x742c, U["draw_hook"]); hook(u, 0xa1fe, 0x9a0a, U["del_hook"])
+        for img, at, old, new in [(u, *t) for t in TIGHT_UI] + [(g, *t) for t in TIGHT_GPS]:
+            assert struct.unpack_from("<H", img, at)[0] == old, hex(at)
+            struct.pack_into("<H", img, at, new)
         hook(u, 0xca12, 0xc24c, U["accept_hook"]); hook(u, 0x997c, 0xb38e, U["reset_hook"])
         assert u[0x9fc2:0x9fc8].hex() == "d64800780300"      # ldr r0,=item; ldrb r0,[r0]; movs r3,r0
         u[0x9fc2:0x9fc6] = bl(0x9fc2, U["act_hook"])
@@ -175,9 +189,11 @@ if __name__ == "__main__":
     p.add_argument("--mute", type=int, default=400); p.add_argument("--release", type=int, default=475)
     p.add_argument("--radius-only", action="store_true"); p.add_argument("--no-ka", action="store_true")
     p.add_argument("--kblock", action="append")
-    p.add_argument("--build", type=int, default=4, help="0-9; change it each time you rebuild with new options")
+    p.add_argument("--build", type=int, default=5, help="0-9; change it each time you rebuild with new options")
     a = p.parse_args()
     kb = parse_kblocks(a.kblock)
+    if not a.radius_only and (a.mute, a.release) != (400, 475):
+        sys.exit("--mute and --release are for --radius-only; the full build sets the distance in the detector's menu")
     fw = open(a.firmware, "rb").read()
     if hashlib.sha256(fw).hexdigest() != FILE_SHA:
         raise SystemExit("not the exact R3 v1.66 file this was made for (166.222.122, database 2026/11/10), or a damaged copy")

@@ -1,0 +1,10 @@
+/* Mute Range, Auto Mute, and how close in frequency a lockout reaches */
+const {prep,pass}=require('./drive.js'); const near=r=>r?Math.max(...r.map(x=>x.locks)):'stopped';
+const sweep=(b,band,L)=>L.map(f=>{ b.sig=null; for(let i=0,q=0;i<300&&q<6;i++){ b.run(100); q=b.ui.r8(0x20000029)?0:q+1; } b.run(5500); b.sig={band,freq:f,level:4}; b.run(1200); let m=0; for(let i=0;i<6000;i++){ b.tick(); m|=b.ui.r8(0x200000aa); } return f+(m?' muted':' loud'); }).join(', ');
+const learn=async(band,f)=>{ const b=await prep('s3'), ka=()=>b.ui.w8(0x2000054b,1); ka(); for(let d=0;d<3;d++)pass(b,d,[{y:0,band,freq:f,range:350}],ka); b.clock=Date.UTC(2026,2,6,18); b.pos.lat=40; b.pos.v=0; b.sig=null; b.run(9000); return b; };
+const T={
+ async match(){ let b=await learn('K',24124); console.log('learned 24.124:',sweep(b,'K',[24095,24104,24105,24124,24134,24135,24150])); b.sig={band:'K',freq:24124,level:4}; b.run(4000); b.sig={band:'K',freq:24150,level:4}; b.run(1500); let m=0; for(let i=0;i<50000;i++){ b.tick(); m|=b.ui.r8(0x200000aa); } console.log('24.150 straight after it:',m?'MUTED (bad)':'loud'); b=await learn('Ka',34700); console.log('learned 34.700:',sweep(b,'Ka',[34600,34674,34676,34700,34724,34726,34800])); },
+ async range(){ for(const [n,m] of [[400,0],[600,1],[200,2]]){ const b=await prep('s3'); b.ui.w32(0x20000e84,0x2a500000|m<<12); b.run(7000); pass(b,0,[{y:0,band:'K',freq:24150,range:350}],(b,y)=>{ if(y===0)for(let i=0;i<2;i++){ b.press(2); b.run(150); b.press(0); b.run(600); } }); const x=pass(b,1,[]).filter(x=>x.locks); console.log(n+' m: active from',x[0]&&x[0].y,'to',x.length&&x[x.length-1].y); } },
+ async days(){ for(const [n,m] of [[3,0],[5,1],[2,2]]){ const b=await prep('s3'); b.ui.w32(0x20000e84,0x2a500000|m<<14); b.run(7000); const L=[]; for(let d=0;d<7;d++)L.push(near(pass(b,d,[{y:0,band:'K',freq:24150,range:350}]))); console.log(n+' days: lockouts near, by day',L.join(' ')); } },
+};
+(async()=>{ for(const t of process.argv.slice(2).length?process.argv.slice(2):Object.keys(T))await T[t](); })();

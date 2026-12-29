@@ -3,7 +3,7 @@ const R3=require('../engine.js'),fs=require('fs'),{execFileSync}=require('child_
 const D=__dirname+'/../../firmware/', FW={stock:D+'stock.bin',s1:D+'radius.bin',s3:D+'full.bin'}; FW.s2=FW.s3;
 const open=async(k,quiet)=>{ const b=await R3.Bench.make(W); b.load(R3.parse(new Uint8Array(fs.readFileSync(FW[k]||k)))); return b; };
 const shots=[]; const shot=(b,l)=>shots.push([l,Buffer.from(new Uint8Array(b.ui.fb.buffer.slice(b.ui.fb.byteOffset,b.ui.fb.byteOffset+10240)))]);
-const save=f=>{ fs.writeFileSync('/tmp/shots.json',JSON.stringify(shots.map(([l,d])=>[l,d.toString('base64')]))); execFileSync('python3',['-c',`
+const save=f=>{ if(!shots.length)return; fs.writeFileSync('/tmp/shots.json',JSON.stringify(shots.map(([l,d])=>[l,d.toString('base64')]))); execFileSync('python3',['-c',`
 import json,base64,numpy as np
 from PIL import Image,ImageDraw
 S=json.load(open('/tmp/shots.json')); C=3; W,H=330,86; im=Image.new('RGB',(W*C,H*((len(S)+C-1)//C)),(60,60,60)); d=ImageDraw.Draw(im)
