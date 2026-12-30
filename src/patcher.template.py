@@ -96,6 +96,42 @@ GPS_CODE = "@GC@"
 GPS_SYM = @GS@
 UI_CODE = "@UC@"
 UI_SYM = @US@
+ART = "@ART@"        # Barlow lettering and shapes, then the code that draws with them; takes the place of Uniden's fonts and pictures
+ROOMS = @ROOMS@      # more of our code, in the bodies of Uniden drawing functions that are never entered now
+ART_AT, ART_END = 0x14268, 0x1bb5c               # everything here is only read by the drawing code switched off below
+
+# Uniden's drawing routines: fill, picture, pixel, fill, 1-bit picture. (address, first instructions)
+OFF = [(0xd0f8, "ffb583b0"), (0xd17c, "ffb581b0"), (0xd276, "70b50646"), (0xd296, "ffb583b0"), (0x12648, "ffb587b0"),
+       (0x1065c, "f8b57248"), (0x108b6, "f8b5")]                    # and the scan animation, and the mute label
+
+# Uniden's alert screen calls five routines that only draw. Their room is ours now, so the calls go to an empty one.
+PAINTERS = [(a, f) for f, l in {0x10e24: (0x1171c, 0x117d8, 0x118ce, 0x119b6, 0x11ae8, 0x11b56), 0x10f8c: (0x11936, 0x11ab2, 0x11b16, 0x11b84),
+            0x10ff2: (0x11888, 0x1194e, 0x11abc, 0x11b2a), 0x11086: (0x118c0, 0x119a8, 0x11ada, 0x11b48), 0x110f6: (0x1192e, 0x11aa8, 0x11b20, 0x11b8e)}.items() for a in l]
+
+def theme(u, U):
+    """The new display. Uniden's screen logic keeps running, its pixel writes do nothing, and our code paints the result."""
+    f = base64.b64decode(ART); assert len(f) <= ART_END - ART_AT
+    u[ART_AT:ART_AT+len(f)] = f
+    for at, code in ROOMS.items():
+        code = base64.b64decode(code); u[at:at+len(code)] = code
+    def put(at, old, *new):
+        assert u[at:at+len(old)//2].hex() == old, hex(at)
+        code = b"".join(x if isinstance(x, bytes) else struct.pack("<H", x) for x in new); u[at:at+len(code)] = code
+    for at, old in OFF: put(at, old, 0x4770)                                      # bx lr
+    for at, old, name in [(0xd15c, "10b50020c5490968", "clear_hook"), (0xf06a, "70b504460d461e23", "kaseg_hook"), (0xf8e8, "70b505460e461c23", "kblk_hook")]:
+        put(at, old, 0xb510, bl(at + 2, U[name]), 0xbd10)                         # push {r4,lr}; bl; pop {r4,pc}
+    put(0x109aa, "3eb5c2484478", 0xb510, bl(0x109ac, 0xd8a0), 0xbd10)                   # Uniden's clock: only the tidying up at its end
+    put(0xfe8e, "f1b596b01698401c", 0xb510, bl(0xfe90, 0xd8a0), 0xbd10)                # its driving screen, right half: only the tidying up
+    put(0x1020a, "f7b586b000200590", 0xb510, bl(0x1020c, U["left_hook"]), 0xbd10)      # and left half
+    put(0x107ba, "002026490870", bl(0x107ba, U["line_hook"]), 0xe030)          # draw our line, then b 0x10822
+    put(0x34c2, "854800688549", bl(0x34c2, U["volume_hook"]), 0xe0b3)                  # draw our volume, then b 0x3630
+    for at in (0xda30, 0xdb0a): hook(u, at, 0xd0f8, U["raw_bg"])
+    for at in (0xda50, 0xda62, 0xda72, 0xda8a, 0xdaa2): hook(u, at, 0xd296, U["raw_fg"])
+    for at in (0x10b82, 0x10baa, 0x10bc6): hook(u, at, 0xd1e6, U["dot_hook"])
+    for at in (0x6f40, 0x6f66, 0x6f8c, 0x6fb2, 0x6fd8, 0x700c): hook(u, at, 0x6d12, U["quant_hook"])
+    for at, old in PAINTERS: hook(u, at, old, 0xd0f8)
+    hook(u, 0x0328, 0xd15c, U["boot_clear"]); hook(u, 0x0e5c, 0xd8be, U["logo_hook"])
+    hook(u, 0x121c4, 0x10bea, U["idle_hook"]); hook(u, 0x11cd2, 0x114ac, U["alert_hook"])
 
 # How close a signal must be to a lockout's frequency, in steps of 10 MHz. Stock: X 5, K 3, Ka 10. Here: X 1, K 1, Ka 2,
 # so a door opener's lockout can't silence a police gun nearby. (address, stock instruction, new instruction)
@@ -119,9 +155,9 @@ def slot(n):
 # K blk4 to K blk9: ranges where car sensors are commonly reported. Nothing near 24.125 or 24.150 GHz, where K police guns are centred.
 KBLOCKS = [(24050,24079),(24158,24165),(24171,24180),(24181,24193),(24205,24219),(24220,24250)]
 
-def patch(fw, mute, release, extras=True, ka=True, kblocks=KBLOCKS, build=6):
-    if not 0 <= build <= 9:
-        sys.exit("build must be 0 to 9")
+def patch(fw, mute, release, extras=True, ka=True, kblocks=KBLOCKS, build=11):
+    if not 0 <= build <= 39:
+        sys.exit("build must be 0 to 39")
     if not 200 <= mute < release <= 2000:
         sys.exit("need 200 <= mute < release <= 2000 (metres)")
     if len(kblocks) != 6 or any(not 24050 <= lo <= hi <= 24250 for lo, hi in kblocks):
@@ -144,12 +180,17 @@ def patch(fw, mute, release, extras=True, ka=True, kblocks=KBLOCKS, build=6):
         hook(g, 0x4d88, 0x4cb8, G["add_hook"]); hook(g, 0x4da6, 0x4d18, G["del_dispatch"])
         hook(g, 0x4b0c, 0x3b36, G["release_hook"])
         hook(g, 0x272e, 0x1196, G["compact_hook"])
+        assert u[0x4a04:0x4a08].hex() == "47480069"          # ldr r0,=pins; ldr r0,[r0,#0x10]: the Mute button
+        u[0x4a04:0x4a08] = bl(0x4a04, U["mute_hook"])
+        for at in (0xab46, 0xab56, 0xab7a, 0xab8a, 0xabba, 0xac46): hook(u, at, 0xa34c, U["hold_hook"])
         hook(u, 0x049e, 0xa6c8, U["cycle"])
         hook(u, 0xaae4, 0xa65a, U["block_hook"])
         hook(u, 0x804e, 0x7c9e, U["nav_hook"]); hook(u, 0x8096, 0x7c9e, U["nav_hook"])
         hook(u, 0x7c90, 0x742c, U["draw_hook"]); hook(u, 0xa1fe, 0x9a0a, U["del_hook"])
-        for site in (0x10dca, 0x11cee): hook(u, site, 0x108b6, U["label_hook"])
+        theme(u, U)
         # Spare bits of the GPS chip's status message carry "learned" and the day count; the screen chip then masks the first.
+        assert g[0x38ae:0x38b2].hex() == "00203c49"           # movs r0,#0; ldr r1,=message: an empty place in the lockout list
+        g[0x38ae:0x38b2] = bl(0x38ae, G["note_hook"])
         for img, at, old, new in [(g, 0x38a4, "8004400e", bl(0x38a4, G["list_hook"])), (g, 0x3800, "0004800f", bl(0x3800, G["alt_hook"])),
                                   (u, 0x5122, "7f22", bytes([0x1f, 0x22]))]:
             assert img[at:at+len(new)].hex() == old, hex(at)
@@ -157,9 +198,12 @@ def patch(fw, mute, release, extras=True, ka=True, kblocks=KBLOCKS, build=6):
         for img, at, old, new in [(u, *t) for t in TIGHT_UI] + [(g, *t) for t in TIGHT_GPS]:
             assert struct.unpack_from("<H", img, at)[0] == old, hex(at)
             struct.pack_into("<H", img, at, new)
-        hook(u, 0xca12, 0xc24c, U["accept_hook"]); hook(u, 0x997c, 0xb38e, U["reset_hook"])
+        [hook(u, at, 0xc24c, U["accept_hook"]) for at in (0xc9e0, 0xca12, 0xca44, 0xca76, 0xcaa8, 0xcada, 0xcb0c)]; hook(u, 0x997c, 0xb38e, U["reset_hook"])
         assert u[0x9fc2:0x9fc8].hex() == "d64800780300"      # ldr r0,=item; ldrb r0,[r0]; movs r3,r0
         u[0x9fc2:0x9fc6] = bl(0x9fc2, U["act_hook"])
+        for at in (0x81da, 0x8222, 0x824e, 0x880a, 0x8836, 0x9590, 0x95ca): hook(u, at, 0x338e, U["pressed"])      # what cuts a spoken prompt or tone short in the menu
+        assert u[0x9f48:0x9f50].hex() == "4030c0680028e9d1"      # adds r0,#0x40; ldr r0,[r0,#0xc]; cmp r0,#0; bne: the Menu button
+        u[0x9f48:0x9f4c] = bl(0x9f48, U["back_hook"])
         for i, (lo, hi) in enumerate(kblocks):
             struct.pack_into("<HH", u, U["kblocks"] + 4*i, lo, hi)
         struct.pack_into("<I", u, U["learn_bands"], 0x17 if ka else 0x06)
@@ -195,7 +239,7 @@ if __name__ == "__main__":
     p.add_argument("--mute", type=int, default=400); p.add_argument("--release", type=int, default=475)
     p.add_argument("--radius-only", action="store_true"); p.add_argument("--no-ka", action="store_true")
     p.add_argument("--kblock", action="append")
-    p.add_argument("--build", type=int, default=6, help="0-9; change it each time you rebuild with new options")
+    p.add_argument("--build", type=int, default=11, help="0-39; change it each time you rebuild with new options")
     a = p.parse_args()
     kb = parse_kblocks(a.kblock)
     if not a.radius_only and (a.mute, a.release) != (400, 475):
@@ -206,6 +250,6 @@ if __name__ == "__main__":
     out = patch(fw, a.mute, a.release, not a.radius_only, not a.no_ka, kb, a.build)
     with open(a.output, "xb") as f: f.write(out)
     print("mute %d m, release %d m; %d -> %d bytes; versions UI %s, GPS %s" % ((a.mute, a.release, len(fw), len(out)) +
-          (("1.66 (stock, not re-flashed)", "9.1%d" % a.build) if a.radius_only else ("9.6%d" % a.build, "9.2%d" % a.build))))
+          (("1.66 (stock, not re-flashed)", "9.1%d" % a.build) if a.radius_only else ("9.%d" % (60+a.build), "9.%d" % (20+a.build)))))
     print("radius only" if a.radius_only else "auto lockout: %s; extra K blocks: %s" % ("X K" if a.no_ka else "X K Ka",
           ", ".join("%d=%.3f-%.3f" % (i+4, l/1000, h/1000) for i, (l, h) in enumerate(kb))))

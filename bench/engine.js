@@ -32,7 +32,9 @@ const R3 = (() => {
     /* the radar chip */
     dspin(v) { if (v & 128) this.dspf = [v]; else this.dspf.push(v); const f = this.dspf, c = f[0], need = { 0x8b: 3, 0xef: 3, 0x84: 3, 0x85: 3, 0x86: 9, 0x87: 5, 0x8f: 3 }[c] || 3; if (f.length < need) return; this.dspf = [];
       if (c === 0x8b) this.dspq.push(0x8b, ...enc('00' + hx(this.fw.dsp.ver))); else if (c === 0xef) this.dspq.push(0xef, ...enc('00')); else this.dspq.push(0xfe, ...enc(hx(c & 127))); }
-    signal() { const s = this.sig; if (!s) return; const [ty, f0] = BAND[s.band]; let f = s.freq || f0; if (s.band === 'MRCD') f -= 5000; const b = [0x80 | ty, ...enc(hx(RAW[s.level]) + hx(f >> 8) + hx(f))]; let x = 0; for (const v of b) x ^= v; this.dspq.push(...b, ...enc(hx(x))); }
+    /* sig.also: further signals at the same moment */
+    signal() { for (const s of this.sig ? [this.sig, ...(this.sig.also || [])] : []) this.hit(s); }
+    hit(s) { const [ty, f0] = BAND[s.band]; let f = s.freq || f0; const b = [0x80 | ty, ...enc(hx(RAW[s.level]) + hx(f >> 8) + hx(f))]; let x = 0; for (const v of b) x ^= v; this.dspq.push(...b, ...enc(hx(x))); }
     fix() { const p = this.pos; if (!p.on) { this.nq.push(...nmea('GPRMC,,V,,,,,,,,,,N')); return; } const d = new Date(this.clock), z = n => String(n).padStart(2, '0'), dm = (x, w) => { x = Math.abs(x); const g = Math.floor(x); return String(g).padStart(w, '0') + ((x - g) * 60).toFixed(4).padStart(7, '0'); };
       const tm = z(d.getUTCHours()) + z(d.getUTCMinutes()) + z(d.getUTCSeconds()) + '.000', a = `${dm(p.lat, 2)},${p.lat < 0 ? 'S' : 'N'},${dm(p.lon, 3)},${p.lon < 0 ? 'W' : 'E'}`;
       this.nq.push(...nmea(`GPRMC,${tm},A,${a},${(p.v * 1.9438).toFixed(2)},${p.hdg.toFixed(2)},${z(d.getUTCDate())}${z(d.getUTCMonth() + 1)}${z(d.getUTCFullYear() % 100)},,,A`), ...nmea(`GPGGA,${tm},${a},1,8,1.00,50.0,M,-33.0,M,,`)); }

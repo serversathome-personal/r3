@@ -26,3 +26,9 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Barlow
+
+The display lettering (`src/fonts/*.ttf`, and the shapes made from it in `r3_mod.py` and `docs/payload.js`) is
+[Barlow](https://github.com/jpt/barlow), Copyright 2017 The Barlow Project Authors, under the SIL Open Font License 1.1. The licence is in
+[src/fonts/OFL.txt](src/fonts/OFL.txt).

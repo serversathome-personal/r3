@@ -1,7 +1,7 @@
 /* Browser version of ../r3_mod.py, default options only. It makes one fixed file and checks
    its SHA-256 before handing it over, so it can't quietly drift from the Python one. */
 const STOCK = "d356b93a2a86511a2c4baff4fcd1472311764088fa6a0de9e492d2328a5153c3";
-const RESULT = "d3d9d612e22a842fa75f7592d5673928699c676154033bedb139e47cf3a7f182";
+const RESULT = "6632b7a16ce1253c7e870c2aab8b63176fefea1ac9d22aeb3c4c99ab2dff0b69";
 const UI = {off: 0x18, slot: 115200, key: 182, len: 115044}, GPS = {off: 0x2ba2a, slot: 25088, key: 183, len: 24988};
 const KBLOCKS = [[24050,24079],[24158,24165],[24171,24180],[24181,24193],[24205,24219],[24220,24250]];
 
@@ -38,6 +38,26 @@ const SITES = [[0x3cfe,"c82900dd","mute_r1"],[0x3e36,"c82900dd","mute_r1"],[0x3e
 const TIGHT_UI = [[0xa9cc,0x2105,0x2101],[0xa9f2,0x2103,0x2101],[0xaa2c,0x2103,0x2101],[0xaa5e,0x210a,0x2102],[0xaa90,0x210a,0x2102],[0xab42,0x2803,0x2801],[0xab52,0x2803,0x2801],[0xab76,0x2805,0x2801],[0xab86,0x2805,0x2801],[0xabb6,0x280a,0x2802],[0xac42,0x280a,0x2802]];
 const TIGHT_GPS = [[0x396a,0x1f60,0x1e60],[0x396e,0x1d60,0x1c60],[0x3984,0x1ee0,0x1e60],[0x3988,0x1ce0,0x1c60],[0x3a24,0x380a,0x3802],[0x3a28,0x3014,0x3004]];
 
+/* The new display, as in theme() in r3_mod.py: Uniden's pixel writes are switched off, our lettering and drawing code go
+   where its fonts and pictures were, and our screens hook in after its own. */
+function theme(u, U) {
+  const art = unb64(PAYLOAD.art), at0 = 0x14268, half = (...n) => { const o = new Uint8Array(2*n.length), v = view(o); n.forEach((x, i) => v.setUint16(2*i, x, true)); return o; };
+  need(at0 + art.length <= 0x1bb5c, "art size"); u.set(art, at0);
+  for (const [at, code] of Object.entries(PAYLOAD.rooms)) u.set(unb64(code), +at);
+  const swapin = (at, old, ...parts) => { need(hex(u.subarray(at, at + old.length/2)) === old, "code at 0x" + at.toString(16)); u.set(join(parts), at); };
+  for (const [at, old] of [[0xd0f8,"ffb583b0"],[0xd17c,"ffb581b0"],[0xd276,"70b50646"],[0xd296,"ffb583b0"],[0x12648,"ffb587b0"],[0x1065c,"f8b57248"],[0x108b6,"f8b5"]]) swapin(at, old, half(0x4770));
+  for (const [at, old, name] of [[0xd15c,"10b50020c5490968","clear_hook"],[0xf06a,"70b504460d461e23","kaseg_hook"],[0xf8e8,"70b505460e461c23","kblk_hook"]])
+    swapin(at, old, half(0xb510), bl(at + 2, U[name]), half(0xbd10));
+  swapin(0x109aa, "3eb5c2484478", half(0xb510), bl(0x109ac, 0xd8a0), half(0xbd10));
+  swapin(0xfe8e, "f1b596b01698401c", half(0xb510), bl(0xfe90, 0xd8a0), half(0xbd10)); swapin(0x1020a, "f7b586b000200590", half(0xb510), bl(0x1020c, U.left_hook), half(0xbd10));
+  swapin(0x107ba, "002026490870", bl(0x107ba, U.line_hook), half(0xe030)); swapin(0x34c2, "854800688549", bl(0x34c2, U.volume_hook), half(0xe0b3));
+  for (const at of [0xda30, 0xdb0a]) hook(u, at, 0xd0f8, U.raw_bg);
+  for (const at of [0xda50, 0xda62, 0xda72, 0xda8a, 0xdaa2]) hook(u, at, 0xd296, U.raw_fg);
+  for (const at of [0x10b82, 0x10baa, 0x10bc6]) hook(u, at, 0xd1e6, U.dot_hook);
+  for (const at of [0x6f40, 0x6f66, 0x6f8c, 0x6fb2, 0x6fd8, 0x700c]) hook(u, at, 0x6d12, U.quant_hook);
+  hook(u, 0x0328, 0xd15c, U.boot_clear); hook(u, 0x0e5c, 0xd8be, U.logo_hook); hook(u, 0x121c4, 0x10bea, U.idle_hook); hook(u, 0x11cd2, 0x114ac, U.alert_hook);
+}
+
 function pad(b) {                             /* the updater sizes a section as (n // 512 + 1) * 512 */
   const o = new Uint8Array((Math.floor(b.length / 512) + 1) * 512).fill(255); need(o.length < 0x1F000, "size"); o.set(b); return o;
 }
@@ -56,15 +76,19 @@ async function build(fw) {
   hook(u, 0x049e, 0xa6c8, U.cycle); hook(u, 0xaae4, 0xa65a, U.block_hook);
   hook(u, 0x804e, 0x7c9e, U.nav_hook); hook(u, 0x8096, 0x7c9e, U.nav_hook);
   hook(u, 0x7c90, 0x742c, U.draw_hook); hook(u, 0xa1fe, 0x9a0a, U.del_hook);
-  hook(u, 0xca12, 0xc24c, U.accept_hook); hook(u, 0x997c, 0xb38e, U.reset_hook);
-  hook(u, 0x10dca, 0x108b6, U.label_hook); hook(u, 0x11cee, 0x108b6, U.label_hook);
-  put(g, 0x38a4, "8004400e", bl(0x38a4, G.list_hook)); put(g, 0x3800, "0004800f", bl(0x3800, G.alt_hook));
+  for (const at of [0xc9e0, 0xca12, 0xca44, 0xca76, 0xcaa8, 0xcada, 0xcb0c]) hook(u, at, 0xc24c, U.accept_hook); hook(u, 0x997c, 0xb38e, U.reset_hook);
+  theme(u, U);
+  put(g, 0x38a4, "8004400e", bl(0x38a4, G.list_hook)); put(g, 0x3800, "0004800f", bl(0x3800, G.alt_hook)); put(g, 0x38ae, "00203c49", bl(0x38ae, G.note_hook));
   need(uv.getUint16(0x5122, true) === 0x227f, "code at 0x5122"); uv.setUint16(0x5122, 0x221f, true);
   put(u, 0x9fc2, "d6480078", bl(0x9fc2, U.act_hook));
+  put(u, 0x9f48, "4030c068", bl(0x9f48, U.back_hook)); for (const at of [0xab46, 0xab56, 0xab7a, 0xab8a, 0xabba, 0xac46]) hook(u, at, 0xa34c, U.hold_hook); put(u, 0x4a04, "47480069", bl(0x4a04, U.mute_hook));
+  for (const at of [0x81da, 0x8222, 0x824e, 0x880a, 0x8836, 0x9590, 0x95ca]) hook(u, at, 0x338e, U.pressed);
+  for (const [f, l] of [[0x10e24, [0x1171c, 0x117d8, 0x118ce, 0x119b6, 0x11ae8, 0x11b56]], [0x10f8c, [0x11936, 0x11ab2, 0x11b16, 0x11b84]], [0x10ff2, [0x11888, 0x1194e, 0x11abc, 0x11b2a]],
+    [0x11086, [0x118c0, 0x119a8, 0x11ada, 0x11b48]], [0x110f6, [0x1192e, 0x11aa8, 0x11b20, 0x11b8e]]]) for (const at of l) hook(u, at, f, 0xd0f8);
   for (const [v, list] of [[uv, TIGHT_UI], [gv, TIGHT_GPS]]) for (const [at, old, now] of list) { need(v.getUint16(at, true) === old, "code at 0x" + at.toString(16)); v.setUint16(at, now, true); }
   KBLOCKS.forEach(([lo, hi], i) => { uv.setUint16(U.kblocks + 4*i, lo, true); uv.setUint16(U.kblocks + 4*i + 2, hi, true); });
   uv.setUint32(U.learn_bands, 0x17, true);
-  const uiVer = 966, gpsVer = 926;
+  const uiVer = 971, gpsVer = 931;
   need(uv.getUint32(0x100, true) === (3 << 10 | 166) && gv.getUint32(0x100, true) === 122, "version words");
   uv.setUint32(0x100, 3 << 10 | uiVer, true); gv.setUint32(0x100, gpsVer, true);
   const head = fw.slice(0, UI.off), hv = view(head);

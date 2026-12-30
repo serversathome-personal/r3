@@ -39,6 +39,7 @@ typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32;
 #define WINDOW 30
 #define TAG 0xA5
 #define NEAR_M 120
+#define ASKED ((volatile u32*)0x20000c10)     /* the lockout the owner was asked about */
 #define BASE 0x70000u
 #define SLOTS 1024u
 #define MAGIC 0xA55Au
@@ -62,12 +63,15 @@ static u32 today(void){
 static void clear_last(void){ u32 n=NACT; if(n) *(volatile u16*)(ACT+(n-1)*16+6)=0; }
 /* active entry spare bytes: [6]=passed close by, [7]=signal heard on this pass */
 
-static void delete_auto(void){
+static void sweep(u32 one){            /* 0: every learned lockout, 1: the one the owner was asked about */
   for(u32 i=FIRST;i<NEXT;i++){
     if(i==FIRST||!(i&15)){ load_flags(i); wdt(); }
-    if(is_live(i&15)){ u8 t; fl_rd(rec_addr(i)+10,&t,1); if(t==TAG) rec_drop(i); }
+    if(is_live(i&15)){ union { u8 b[12]; u32 w[3]; } r; fl_rd(rec_addr(i),&r,12); if(one?r.w[0]==ASKED[0] && r.w[1]==ASKED[1] && r.b[10]!=TAG:r.b[10]==TAG) rec_drop(i); }
   }
-  rec_first(); clear_active();
+  rec_first();
+}
+static void delete_auto(void){
+  sweep(0); clear_active();
   for(u32 s=0;s<6;s++){ wdt(); fl_er(BASE+s*4096); }      /* sightings and the do-not-learn list */
 }
 
@@ -88,6 +92,71 @@ static int put(u32 base,u32 slots,int blank,const struct rec*r){
 static void seen(u32 n){ SEEN=((SEEN&24)+8&24)|n; }
 static void kill(u32 i){ u16 z=0; fl_wr(BASE+i*16+14,&z,2); }
 
+/* ---- habits: where each lockout's signal is usually heard, and how many passes it has been silent ----
+   One 16-byte record per lockout, in a ring of its own; the newest wins. box: how far west, east, south and north of the
+   lockout the signal has been heard, in steps of 8 m. */
+struct hab { u32 lat, lon; u16 f; signed char box[4]; u8 st, magic; };       /* st: bits 0-1 passes heard (3 = enough to judge), 2-4 silent passes, 5 asked */
+struct spot { u32 lat, lon; u16 f, last; signed char box[4], cur[4]; u8 st, fl; u16 pad; };   /* fl: 1 coming closer, 2 left the mute circle, 4 heard this time */
+#define HABS 0x78000u
+#define HAB_SLOTS 1024u
+#define HAB_MAGIC 0x5C
+#define SPOT ((volatile struct spot*)0x20000c20)    /* 11 of them, after our other words; the stack never comes near */
+#define NSPOT 11
+#define NOTE (*(volatile u16*)0x20000c08)     /* what the screen should add: 1 past usual, 2 too early, 3 drop mute? | amount << 2 | sequence << 7 */
+#define NTTL (*(volatile u8*)0x20000c0a)      /* messages left to carry it */
+#define NSEQ (*(volatile u8*)0x20000c0b)
+#define EARS (*(volatile u8*)0x20000c0c)      /* something was heard since power-on, so silence means something */
+#define FAR_M 1600
+static int place(const volatile struct spot*h,int*p){       /* car, east and north of the lockout */
+  p[0]=-lon_m(fsub(h->lon,*(volatile u32*)(FIX+12)),*(volatile u32*)(FIX+16)); p[1]=-lat_m(fsub(h->lat,*(volatile u32*)(FIX+8))); return dist_m(p[1],p[0]);
+}
+static volatile struct spot*spot_of(volatile u8*e){
+  for(u32 i=0;i<NSPOT;i++) if(SPOT[i].f && SPOT[i].lat==*(volatile u32*)(e+8) && SPOT[i].lon==*(volatile u32*)(e+12)) return SPOT+i;
+  return 0;
+}
+static void say(u32 kind,u32 v){ if(v>31) v=31; NOTE=(u16)(kind|v<<2|(NSEQ&7)<<7); NTTL=4; }
+static void fresh(volatile struct spot*h){ for(u32 i=0;i<4;i++) h->cur[i]=i&1?-127:127; h->fl=0; h->last=0xffff; }
+static void hab_load(volatile struct spot*h){
+  struct hab r; h->st=0;
+  for(u32 i=0;i<HAB_SLOTS;i++){ if(!(i&63)) wdt(); fl_rd(HABS+i*16,&r,16); if(r.magic==HAB_MAGIC && r.lat==h->lat && r.lon==h->lon){ h->st=r.st; for(u32 k=0;k<4;k++) h->box[k]=r.box[k]; } }
+}
+static void hab_save(volatile struct spot*h){
+  struct hab r; int blank=-1; u16 z=0;
+  for(u32 i=0;i<HAB_SLOTS;i++){
+    if(!(i&63)) wdt(); fl_rd(HABS+i*16,&r,16);
+    if(blank_slot((struct rec*)&r)){ if(blank<0) blank=(int)i; } else if(r.magic==HAB_MAGIC && r.lat==h->lat && r.lon==h->lon) fl_wr(HABS+i*16+14,&z,2);
+  }
+  r.lat=h->lat; r.lon=h->lon; r.f=h->f; for(u32 k=0;k<4;k++) r.box[k]=h->box[k]; r.st=h->st; r.magic=HAB_MAGIC; put(HABS,HAB_SLOTS,blank,(struct rec*)&r);
+}
+/* The screen chip reports this signal right now. Returns how far outside its usual area that is, in metres */
+static int heard_at(volatile struct spot*h){
+  int p[2], o[2]; place(h,p);
+  for(u32 i=0;i<2;i++){
+    int lo=h->box[2*i]*8, hi=h->box[2*i+1]*8, v=p[i]>>3; o[i]=p[i]<lo?lo-p[i]:p[i]>hi?p[i]-hi:0;
+    if(!(h->fl&2)){ if(v<h->cur[2*i]) h->cur[2*i]=(signed char)v; if(v+1>h->cur[2*i+1]) h->cur[2*i+1]=(signed char)(v+1); }
+  }
+  h->fl|=4; if((h->st&3)!=3) return h->fl&2?FAR_M:0;       /* not known well enough: no opinion, and none from others while it is near */
+  return dist_m(o[1],o[0]);
+}
+/* leaving the mute circle: what this pass adds to the habits */
+static void pass_done(volatile struct spot*h,u32 heard,u32 close,u32 manual){
+  u32 st=h->st, n=st&3, was=st, grew=0;
+  if(heard){
+    if(h->fl&4) for(u32 i=0;i<4;i++){
+      int b=h->box[i], c=h->cur[i], d=c-b; if(!n){ h->box[i]=(signed char)c; continue; }
+      if(i&1 ? d>1 : d<-1){ if(n==3){ if(d>8) d=8; if(d<-8) d=-8; } h->box[i]=(signed char)(b+d); grew=1; }      /* once known, it widens by at most 64 m a pass */
+    }
+    if(h->fl&4 && n<3) n++; st=n;
+  }
+  else if(close && manual && EARS && (st>>2&7)<5){ st+=4; if((st>>2&7)==5 && !(st&32)){ st|=32; ASKED[0]=h->lat; ASKED[1]=h->lon; NSEQ++; say(3,5); } }
+  if(st!=was || grew){ h->st=(u8)st; hab_save(h); }
+}
+static void heard_all(u32 f){          /* and for lockouts just left behind, where the alert has its sound back */
+  int least=FAR_M; u32 kind=0; EARS=1;
+  for(u32 i=0;i<NSPOT;i++) if(SPOT[i].f && near_f(SPOT[i].f,f)){ int o=heard_at(SPOT+i); if(o<least){ least=o; kind=SPOT[i].fl&1?2:1; } }
+  if(kind && least>60) say(kind,(u32)least*2185>>16);      /* in steps of 30 m */
+}
+
 __attribute__((used)) void add_hook(void){ manual_add(); clear_last(); }
 
 static void ban_here(void){
@@ -107,10 +176,12 @@ __attribute__((used)) void del_dispatch(void){
   u32 f=FREQ;
   if(!(f&0x2000)){ ban_here(); manual_del(); return; }
   if((f&0x3fc0)==0x3040){ CFG=CFG_KEY|(f&31); return; }      /* settings */
+  if((f&0x3fff)==0x3080){ if(ASKED[0]){ sweep(1); ASKED[0]=0; } return; }      /* the owner said: drop it */
   u32 seen_only=f&0x1000;
   f&=0xfff; FREQ=(u16)f;
   if(!f){ delete_auto(); return; }
   if(FIX[0]!=1) return;
+  heard_all(f);
   volatile u8*a=ACT; int hit=0;
   for(u32 i=0;i<10;i++,a+=16) if(a[0]==1 && near_f(*(volatile u16*)(a+4),f)){ a[7]=1; hit=1; }
   if(hit||seen_only) return;
@@ -158,11 +229,13 @@ __attribute__((used)) void del_dispatch(void){
 __attribute__((used)) u32 list_c(u32 f,u32 i){
   volatile u8*e=ACT+i*16; u8 t=0;
   fl_rd(rec_addr(*(volatile u16*)(e+2))+10,&t,1);
-  return (f>>7&31)|(t==TAG?32:0);
+  return (f>>7&31)|(t==TAG?32:0)|(NOTE>>i&1)<<6;
 }
-__attribute__((used)) u32 alt_c(u32 h){ return (h>>14&3)|(SEEN&31)<<2; }
+__attribute__((used)) u32 note_c(u32 i){ return (NOTE>>i&1)<<6; }                 /* empty places in the list carry their bit too */
+__attribute__((used)) u32 alt_c(u32 h){ if(NTTL) NTTL--; else NOTE=0; return (h>>14&3)|(SEEN&31)<<2; }
 __asm__(".section .text.stub3,\"ax\",%progbits\n.syntax unified\n.thumb\n"
 ".global list_hook\n.thumb_func\nlist_hook:\n mov r1,r5\n push {r4,lr}\n bl list_c\n pop {r4,pc}\n"
+".global note_hook\n.thumb_func\nnote_hook:\n mov r0,r5\n push {r4,lr}\n bl note_c\n ldr r1,=0x200007c4\n pop {r4,pc}\n .pool\n"
 ".global alt_hook\n.thumb_func\nalt_hook:\n push {r1,lr}\n bl alt_c\n pop {r1,pc}\n");
 
 static void judge(volatile u8*e){
@@ -189,13 +262,17 @@ static void judge(volatile u8*e){
 }
 
 __attribute__((used)) void release_hook(void){
-  volatile u8*e=ACT;
+  volatile u8*e=ACT; volatile struct spot*h;
+  for(u32 i=0;i<NSPOT;i++){ h=SPOT+i; if(h->f){ int p[2]; u32 d=(u32)place(h,p); if(d>FAR_M) h->f=0; else { h->fl=(u8)((h->fl&6)|(d<h->last)); h->last=(u16)d; } } }
   for(u32 i=0;i<10;i++,e+=16) if(e[0]==1){
+    h=spot_of(e);
+    if(!h){ for(h=SPOT;h<SPOT+NSPOT-1 && h->f && !(h->fl&2);h++){} h->lat=*(volatile u32*)(e+8); h->lon=*(volatile u32*)(e+12); h->f=*(volatile u16*)(e+4); fresh(h); hab_load(h); }
+    else if(h->fl&2) fresh(h);
     int y=lat_m(fsub(*(volatile u32*)(e+8),*(volatile u32*)(FIX+8)));
     int x=lon_m(fsub(*(volatile u32*)(e+12),*(volatile u32*)(FIX+12)),*(volatile u32*)(FIX+16));
     int d=dist_m(y,x);
     if(d<=NEAR_M) e[6]=1;
-    if(d>release_m()){ judge(e); *(volatile u16*)(e+6)=0; }
+    if(d>release_m()){ u8 t; fl_rd(rec_addr(*(volatile u16*)(e+2))+10,&t,1); pass_done(h,e[7],e[6],t!=TAG); h->fl|=2; judge(e); *(volatile u16*)(e+6)=0; }
   }
   stock_release();
 }

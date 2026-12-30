@@ -39,17 +39,17 @@ python3 bench/core/build.py       # rebuilds the emulator core
 - Then UI, DSP and GPS, each padded to `(len // 512 + 1) * 512` and followed by a 9-byte trailer: u16 `model << 10 | version`, then `DRSWMAI`, `DRSWDSP` or `DRSWSUB`. R3 is model 3. The GPS trailer has the same form.
 - Then databases, then sections for new hardware (`N2UI`, `N3DS`, `N3GP`), which are encrypted and left alone.
 - Encoding: in each group of 4 bytes the 2-bit pairs are transposed, then a key is subtracted. Keys: UI 182, DSP 184, GPS 183. See `decode` and `encode` in `r3_mod.py`.
-- Each image carries its version word at `0x100`. **The updater skips any section whose version equals the detector's**, so modified sections need their own numbers. Here: UI `960 + build`, GPS `920 + build`, radius-only GPS `910 + build`.
+- Each image carries its version word at `0x100`. **The updater skips any section whose version equals the detector's**, so modified sections need their own numbers. Here: UI `960 + build`, GPS `920 + build` (build 11 is the current one), radius-only GPS `910 + build`.
 - No signature or hash check was found for original hardware.
 
 ## Hardware
 
 - UI and GPS chips: Nuvoton Cortex-M0, about 128 KB flash, images linked at 0. The boot loader is separate and not in the image.
 - **Cortex-M0 only.** No `CBZ`, `IT`, wide loads or hardware divide. Unaligned access faults. Compile with `-mcpu=cortex_m0`, and check the compiler emits no division or `memcpy` helpers.
-- Initial SP: UI `0x20000e28`, GPS `0x20001000`. The added UI code keeps its variables just above that, at `0x20000e80`, `0x20000e84`, `0x20000e88` and `0x20000e8c`. The GPS code keeps its settings at `0x20000c00` and the day count at `0x20000c04`, the unused end of the stack area. RAM is random at power-up, so the settings word carries a key.
+- Initial SP: UI `0x20000e28`, GPS `0x20001000`. The added UI code keeps its variables just above that, `0x20000e80` to `0x20000ed7` (listed at the top of `ui.c` and `screen.c`). The GPS code keeps its settings at `0x20000c00` and the day count at `0x20000c04`, and known spots at `0x20000c08` to `0x20000d27`, the unused end of the stack area. RAM is random at power-up, so the settings word carries a key.
 - UI talks to the GPS chip on UART `0x40154000`, to the radar chip on `0x40150000`, and to USB on `0x40050000`. The screen is 160 × 32 on the external bus: commands at `0x60000000`, data at `0x60004000`.
 - UI settings pages start at `0x1F000`. The page at `0x1F200` has a slot stock sets up but never uses (`0x2000013c`). The extra K blocks are saved there. The update flag is near `0x1FE00`: never touch it.
-- GPS chip's external flash: lockouts `0x62000–0x67FFF`. Added: sightings ring `0x70000–0x73FFF`, do-not-learn ring `0x74000–0x75FFF`.
+- GPS chip's external flash: lockouts `0x62000–0x67FFF`. Added: sightings ring `0x70000–0x73FFF`, do-not-learn ring `0x74000–0x75FFF`, habits ring `0x78000–0x7BFFF`.
 
 ## Useful RAM
 
@@ -82,12 +82,17 @@ All hooks replace one `BL` target, except where noted.
 | GPS | `0x272e` | `0x1196` | `compact_hook` | Keep the learned tag when records are compacted |
 | UI | `0x049e` | `0xa6c8` | `cycle` | Report signals after about a second |
 | UI | `0xaae4` | `0xa65a` | `block_hook` | K block Mute |
-| UI | `0xca12` | `0xc24c` | `accept_hook` | K block On and Weak |
+| UI | `0xc9e0 0xca12 0xca44 0xca76 0xcaa8 0xcada 0xcb0c` | `0xc24c` | `accept_hook` | K block On and Weak; remembers every signal; an unmuted one always beats a muted one |
+| UI | `0xab46 0xab56 0xab7a 0xab8a 0xabba 0xac46` | `0xa34c` | `hold_hook` | A mute ends 5 s after its lockout, even if the signal never pauses |
+| UI | `0x9f48` | Menu pin read | `back_hook` | Mute steps a setting back |
+| UI | `0x81da 0x8222 0x824e 0x880a 0x8836 0x9590 0x95ca` | `0x338e` | `pressed` | Mute also cuts spoken prompts short |
+| UI | `0x4a04` | Mute pin read | `mute_hook` | Answers "Drop mute?" |
+| GPS | `0x38ae` | empty list entry | `note_hook` | Carries note bits |
+| UI | see `theme()` in the patcher | drawing calls | `screen.c` | The new display |
 | UI | `0x804e`, `0x8096` | `0x7c9e` | `nav_hook` | Menu order |
 | UI | `0x7c90` | `0x742c` | `draw_hook` | Draw new items |
 | UI | `0x9fc2` | item load (2 instructions) | `act_hook` | Change new items |
 | UI | `0xa1fe` | `0x9a0a` | `del_hook` | Delete All Auto |
-| UI | `0x10dca`, `0x11cee` | `0x108b6` | `label_hook` | Auto Mem and Seen labels |
 | GPS | `0x38a4`, `0x3800` | shifts | `list_hook`, `alt_hook` | Learned flag and day count in the status message |
 | UI | `0x997c` | `0xb38e` | `reset_hook` | Factory reset clears the new blocks |
 
@@ -106,11 +111,25 @@ The GPS chip sends a 39 byte status message once a second. The UI keeps it at `0
 - Bit 5 of a high half: this lockout was learned. A one-byte patch at UI `0x5122` masks it out of the frequency.
 - Bits 2 to 6 at `+0xc`, beside the altitude: days heard (3 bits), then a sequence number (2 bits) that changes with each new count, so an old count is never shown for a new alert.
 
-`label_hook` draws "Auto Mem" or "Seen 1/3" where stock draws "Mute Mem", and leaves every other state to stock.
+- Bit 6 of the ten high halves: a 10-bit note. Bits 0-1 are 1 past usual, 2 too early, 3 drop mute?; bits 2-6 the amount (30 m steps); bits 7-9 a sequence number.
 
 Sighting records are 16 bytes: position, frequency, first day, up to three more days as 5-bit offsets, and a marker. The packing means a new day only clears bits, which flash can do without an erase.
 
+## The display
+
+Uniden's screen logic still runs, but its pixel writers return at once (`OFF` in the patcher). `screen.c` paints the result: every pixel once, already blended. Uniden's fonts and pictures at `0x14268` to `0x1bb5c` are replaced by Barlow lettering (3 bits a pixel, `src/fonts/make_fonts.py`) and code.
+
+**Size.** The UI image must stay at 230 update blocks (117,759 bytes), the most a real R3 has taken. New code therefore goes into Uniden functions that can no longer run (`ROOMS` in `src/build.py`). The build compiles once, then places each function in the gap it fills best. Before adding a gap, check that nothing outside reads a constant or string inside it: `0xfa2c` to `0xfb30` looks unused but holds text.
+
+**Settings wheel.** `wheels[]` and `offer()` know where each choice is stored. To step back, the value is set two places back and Uniden's own forward step runs.
+
+**Habits.** For each lockout: a box (west, east, south, north, 8 m steps) of where its signal has been heard, how many passes heard it, and how many in a row did not. The box grows by at most 64 m a pass once it is known.
+
 ## Traps already found
+
+- **A bar shorter than its two rounded ends made the painter loop for ever**, which froze the UI when two signals showed and one was weak. Normal random driving never hit it. `weak.js` now runs every strength. Test the extremes of anything that computes a width.
+- An alert outlasts its signal by seconds. Reporting positions during that tail taught a second lockout down the road, so only signals heard in the last 1.2 s are reported.
+- Counting pixels written outside the screen (`g_oob`) found an overrun no screenshot showed. It should stay at the 4,960 stock writes at power-on.
 
 - **An earlier version routed unknown menu numbers to "Delete All Mute".** Keep the table's default entry stock, and test that pressing every new item leaves lockouts alone.
 - The UI may be newer than the GPS chip if a flash stops half way. Private messages therefore use the *unlock* command (`0xA2`) with a frequency far out of band, which stock GPS code ignores. Using the *lock* command corrupted lockouts.
@@ -132,6 +151,11 @@ node bench/tests/kblocks.js                              # every block, mode and
 node bench/tests/regression.js learn manual              # learning, deleting, manual lockouts survive
 node bench/tests/suite.js unlock unlearn ka power        # unlock sticks, unlearning, Ka setting, power cut
 node bench/tests/settings.js                             # mute range, learning days, frequency match
+node bench/tests/weak.js                                 # every bar length, one and two signals
+node bench/tests/wheel.js [kmh|nogps]                    # every choice of every setting, both ways, against Uniden's text
+node bench/tests/habits.js [dead] [odd] [dark]           # "Drop mute?", "past usual", "too early", mutes that end
+node bench/tests/two.js; node bench/tests/twosoak.js 7   # two signals at once
+node bench/tests/pictures.js                             # retakes the README pictures
 node bench/tests/labels.js                               # Seen, Auto Mem and Mute Mem labels
 node bench/tests/latency.js                              # alert speed, stock against modified
 node bench/tests/soak.js s3 33 25                        # random driving and buttons: build, seed, minutes
