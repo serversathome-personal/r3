@@ -39,14 +39,14 @@ python3 bench/core/build.py       # rebuilds the emulator core
 - Then UI, DSP and GPS, each padded to `(len // 512 + 1) * 512` and followed by a 9-byte trailer: u16 `model << 10 | version`, then `DRSWMAI`, `DRSWDSP` or `DRSWSUB`. R3 is model 3. The GPS trailer has the same form.
 - Then databases, then sections for new hardware (`N2UI`, `N3DS`, `N3GP`), which are encrypted and left alone.
 - Encoding: in each group of 4 bytes the 2-bit pairs are transposed, then a key is subtracted. Keys: UI 182, DSP 184, GPS 183. See `decode` and `encode` in `r3_mod.py`.
-- Each image carries its version word at `0x100`. **The updater skips any section whose version equals the detector's**, so modified sections need their own numbers. Here: UI `960 + build`, GPS `920 + build` (build 11 is the current one), radius-only GPS `910 + build`.
+- Each image carries its version word at `0x100`. **The updater skips any section whose version equals the detector's**, so modified sections need their own numbers. Here: UI `960 + build`, GPS `920 + build` (build 12 is the current one), radius-only GPS `910 + build`.
 - No signature or hash check was found for original hardware.
 
 ## Hardware
 
 - UI and GPS chips: Nuvoton Cortex-M0, about 128 KB flash, images linked at 0. The boot loader is separate and not in the image.
 - **Cortex-M0 only.** No `CBZ`, `IT`, wide loads or hardware divide. Unaligned access faults. Compile with `-mcpu=cortex_m0`, and check the compiler emits no division or `memcpy` helpers.
-- Initial SP: UI `0x20000e28`, GPS `0x20001000`. The added UI code keeps its variables just above that, `0x20000e80` to `0x20000ed7` (listed at the top of `ui.c` and `screen.c`). The GPS code keeps its settings at `0x20000c00` and the day count at `0x20000c04`, and known spots at `0x20000c08` to `0x20000d27`, the unused end of the stack area. RAM is random at power-up, so the settings word carries a key.
+- Initial SP: UI `0x20000e28`, GPS `0x20001000`. The added UI code keeps its variables just above that, `0x20000e80` to `0x20000ed9` (listed at the top of `ui.c` and `screen.c`). The GPS code keeps its settings at `0x20000c00` and the day count at `0x20000c04`, and known spots at `0x20000c08` to `0x20000d27`, the unused end of the stack area. RAM is random at power-up, so the settings word carries a key.
 - UI talks to the GPS chip on UART `0x40154000`, to the radar chip on `0x40150000`, and to USB on `0x40050000`. The screen is 160 × 32 on the external bus: commands at `0x60000000`, data at `0x60004000`.
 - UI settings pages start at `0x1F000`. The page at `0x1F200` has a slot stock sets up but never uses (`0x2000013c`). The extra K blocks are saved there. The update flag is near `0x1FE00`: never touch it.
 - GPS chip's external flash: lockouts `0x62000–0x67FFF`. Added: sightings ring `0x70000–0x73FFF`, do-not-learn ring `0x74000–0x75FFF`, habits ring `0x78000–0x7BFFF`.
@@ -157,6 +157,7 @@ node bench/tests/habits.js [dead] [odd] [dark]           # "Drop mute?", "past u
 node bench/tests/two.js; node bench/tests/twosoak.js 7   # two signals at once
 node bench/tests/pictures.js                             # retakes the README pictures
 node bench/tests/labels.js                               # Seen, Auto Mem and Mute Mem labels
+node bench/tests/laser.js                                # laser: the speed at the hit, with every kind of pulse Uniden knows
 node bench/tests/latency.js                              # alert speed, stock against modified
 node bench/tests/soak.js s3 33 25                        # random driving and buttons: build, seed, minutes
 node bench/tests/drive.js stock s3                       # six days past one signal

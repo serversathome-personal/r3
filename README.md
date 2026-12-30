@@ -6,7 +6,7 @@ Custom firmware for the **original-hardware Uniden R3**, built on Uniden's own v
 
 **Jump to:** [install it](#install-it) · [the new screens and how to use them](#the-new-screens) · [what else it does](#what-it-does) · [K block settings](#recommended-k-block-settings) · [limits](#limits-to-know-about)
 
-> **Read this first.** This is unofficial and not made or approved by Uniden. A bad flash can brick a detector. **This version (971. 222. 931) has not been confirmed on a real R3 yet.** An earlier one with the same new display (967. 222. 927) runs on **one** R3. The rest of this version has only been tested in an emulator. Radar detectors are illegal in some places, including in vehicles in Virginia and Washington, DC. Check your local law.
+> **Read this first.** This is unofficial and not made or approved by Uniden. A bad flash can brick a detector. **This version (972. 222. 932) has not been confirmed on a real R3 yet.** An earlier one with the same new display (967. 222. 927) runs on **one** R3. The rest of this version has only been tested in an emulator. Radar detectors are illegal in some places, including in vehicles in Virginia and Washington, DC. Check your local law.
 
 ## Will it work on mine?
 
@@ -37,7 +37,7 @@ There is no ready-made firmware here because almost all of it is Uniden's copyri
 
 1. Unplug the detector's power cord. Use only the USB cable, and never disconnect it during an update.
 2. **Rehearse with stock.** Open the R Series Tool, click **Start Update**, tick **Recovery Mode**, and update. If this fails, stop.
-3. Click **Download Files**, open `R3_full.bin`, and click **Start Download**. The version should read **971. 222. 931**. Restart the detector several times and wait for "GPS Connected".
+3. Click **Download Files**, open `R3_full.bin`, and click **Start Download**. The version should read **972. 222. 932**. Restart the detector several times and wait for "GPS Connected".
 
 ### 3. Set your K blocks
 
@@ -60,7 +60,7 @@ The band name and the strength bar share one color per signal type. The bar move
 | ![Ka alert](docs/pics/ka.png) | **Ka, red.** Band, exact frequency, strength. |
 | ![K alert](docs/pics/k.png) | **K, amber.** X is green, MRCD is light blue, and Ka POP is pink. |
 | ![Seen before](docs/pics/seen.png) | **seen 1/3:** heard here on 1 of the 3 days it takes to become an automatic lockout. |
-| ![Laser](docs/pics/laser.png) | **Laser, blue.** No bar, because laser has no strength to show. |
+| ![Laser](docs/pics/laser.png) | **Laser, blue, with your speed when it hit.** The number is frozen at the first moment of the hit, so it still shows that speed after you brake. It needs a GPS fix; without one it just says Laser. No bar, because laser has no strength to show. |
 
 **A muted alert is gray, and the corner says why:**
 
@@ -228,7 +228,7 @@ All nine blocks. K blk1 to K blk3 are Uniden's own, and their ranges here were r
 
 - In an emulator that runs the real main-chip and GPS-chip programs together: every block in every mode, learning, unlearning, unlocking, power cuts, menu order, factory reset, alert speed against stock, two signals at every strength, every choice of every setting in both directions against Uniden's own text, and random driving with button presses.
 - Through the update tool's own decompiled file checks.
-- On one real R3, up to version 967. 222. 927: it flashes, starts, gets a GPS fix, keeps its settings, and the new display works. Everything newer (two signals, the settings wheel, "past usual", "Drop mute?", mutes ending at the circle) and automatic learning, which takes days of driving, has only been tested in the emulator so far.
+- On one real R3, up to version 967. 222. 927: it flashes, starts, gets a GPS fix, keeps its settings, and the new display works. Everything newer (two signals, the settings wheel, "past usual", "Drop mute?", mutes ending at the circle, your speed on the laser screen) and automatic learning, which takes days of driving, has only been tested in the emulator so far.
 
 The emulator cannot prove how the detector's loader behaves or how it receives real radar.
 
@@ -254,9 +254,9 @@ python3 r3_mod.py R3_v166.222.122_db261110.bin R3_full.bin
 | File | SHA-256 | Shows as |
 |---|---|---|
 | Uniden's 1.66 | `d356b93a2a86511a2c4baff4fcd1472311764088fa6a0de9e492d2328a5153c3` | 166. 222. 122 |
-| Full | `6632b7a16ce1253c7e870c2aab8b63176fefea1ac9d22aeb3c4c99ab2dff0b69` | 971. 222. 931 |
+| Full | `ad4e45920ca3289a6a583c6afd42510d5207934809f078053cc84636d57aa3ff` | 972. 222. 932 |
 
-Options: `--no-ka`, `--kblock 5=24.158-24.165` to change a range. Add `--build 12` (then 13, and so on, up to 39) each time you change options, or Uniden's updater sees the same version and skips it.
+Options: `--no-ka`, `--kblock 5=24.158-24.165` to change a range. Add `--build 13` (then 14, and so on, up to 39) each time you change options, or Uniden's updater sees the same version and skips it.
 
 ## What's here
 

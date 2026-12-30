@@ -101,7 +101,7 @@ APART static void asking(u32 dt){
 __attribute__((used)) void cycle(void){
   stock_cycle();
   u32 band=H(0x20000024), dt=H(0x20000624), c=CTMR+dt;
-  asking(dt);
+  asking(dt); hit(0);
   if(B(0x20000029)){ if(c>2000) c=2000; }        /* never while an alert may be sending a lock or unlock */
   else if(c>=5000){ c=0; if(B(0x200004fe)==1) send_freq(0xa2,(0x3040u|(kset()>>12&15))*10); }
   CTMR=c; label(); bar_tick();

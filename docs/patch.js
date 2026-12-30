@@ -1,7 +1,7 @@
 /* Browser version of ../r3_mod.py, default options only. It makes one fixed file and checks
    its SHA-256 before handing it over, so it can't quietly drift from the Python one. */
 const STOCK = "d356b93a2a86511a2c4baff4fcd1472311764088fa6a0de9e492d2328a5153c3";
-const RESULT = "6632b7a16ce1253c7e870c2aab8b63176fefea1ac9d22aeb3c4c99ab2dff0b69";
+const RESULT = "ad4e45920ca3289a6a583c6afd42510d5207934809f078053cc84636d57aa3ff";
 const UI = {off: 0x18, slot: 115200, key: 182, len: 115044}, GPS = {off: 0x2ba2a, slot: 25088, key: 183, len: 24988};
 const KBLOCKS = [[24050,24079],[24158,24165],[24171,24180],[24181,24193],[24205,24219],[24220,24250]];
 
@@ -88,7 +88,7 @@ async function build(fw) {
   for (const [v, list] of [[uv, TIGHT_UI], [gv, TIGHT_GPS]]) for (const [at, old, now] of list) { need(v.getUint16(at, true) === old, "code at 0x" + at.toString(16)); v.setUint16(at, now, true); }
   KBLOCKS.forEach(([lo, hi], i) => { uv.setUint16(U.kblocks + 4*i, lo, true); uv.setUint16(U.kblocks + 4*i + 2, hi, true); });
   uv.setUint32(U.learn_bands, 0x17, true);
-  const uiVer = 971, gpsVer = 931;
+  const uiVer = 972, gpsVer = 932;
   need(uv.getUint32(0x100, true) === (3 << 10 | 166) && gv.getUint32(0x100, true) === 122, "version words");
   uv.setUint32(0x100, 3 << 10 | uiVer, true); gv.setUint32(0x100, gpsVer, true);
   const head = fw.slice(0, UI.off), hv = view(head);

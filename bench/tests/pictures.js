@@ -6,7 +6,7 @@ const tap=(b,p,w=300)=>{ b.press(1<<p); b.run(130); b.press(0); b.run(w); }, ite
 (async()=>{ let b; const still=async()=>{ b=await prep('s3'); b.pos.v=0; }, sig=(n,s,w=3000)=>{ b.sig=s; b.run(w); snap(b,n); b.sig=null; b.run(9000); };
  await still(); b.ui.w8(P+0x54a,1); sig('ka',{band:'Ka',freq:34700,level:4}); sig('k',{band:'K',freq:24199,level:3}); sig('mrcd',{band:'MRCD',freq:24125,level:4});
  mask(b,0xfff); sig('kblock',{band:'K',freq:24210,level:3}); sig('two',{band:'Ka',freq:34700,level:4,also:[{band:'K',freq:24210,level:3}]}); mask(b,0); sig('two-loud',{band:'K',freq:24150,level:3,also:[{band:'K',freq:24199,level:4}]});
- b.sig={band:'K',freq:24150,level:4}; b.run(2500); for(let i=0;i<9000;i++){ b.ui.w16(P+0x24,8); b.tick(); } snap(b,'laser');
+ b.pos.v=28.2; b.sig={band:'K',freq:24150,level:4}; b.run(5000); for(let i=0;i<9000;i++){ b.ui.w16(P+0x24,8); b.tick(); } snap(b,'laser');
  await still(); for(let d=0;d<4;d++){ b.clock=Date.UTC(2026,2,1+d,18); b.pos.lat=40; b.sig=null; b.run(9000); b.sig={band:'K',freq:24150,level:4}; b.run(9000); if(d===0) snap(b,'seen'); if(d===3) snap(b,'auto'); }
  await still(); b.sig={band:'K',freq:24100,level:3}; b.run(3000); for(let i=0;i<2;i++) tap(b,1,600); b.run(6000); snap(b,'saved');
  /* driving */

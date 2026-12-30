@@ -91,7 +91,7 @@ static char*pad(char*p,u32 v,u32 d){ char b[8]; char*e=num(b,v); for(u32 n=(u32)
 static int same(const char*a,const char*b){ while(*a && *a==*b){ a++; b++; } return *a==*b; }
 
 __attribute__((used)) void clear_hook(void){ W(W(0x20000158))=0; if(TOP==0 && BOT==0) return; box(0,0,160,32,0); TOP=0; BOT=0; }
-__attribute__((used)) void boot_clear(void){ for(u32 a=0x20000e90;a<0x20000ed0;a+=4) W(a)=NONE; W(0x20000ed0)=0; W(0x20000ed4)=0; for(u32 i=0;i<8;i++) RAWS[i]=0; LABEL=0; SEENF=0; clear_hook(); }
+__attribute__((used)) void boot_clear(void){ for(u32 a=0x20000e90;a<0x20000ed0;a+=4) W(a)=NONE; W(0x20000ed0)=0; W(0x20000ed4)=0; W(0x20000ed8)=0; for(u32 i=0;i<8;i++) RAWS[i]=0; LABEL=0; SEENF=0; clear_hook(); }
 /* the self-test screens (held buttons at power-on) and the moving dot of the dark display keep Uniden's look */
 APART __attribute__((used)) void raw_bg(u32 x0,u32 x1,u32 y0,u32 y1){ u32 v=W(W(0x20000158)); for(u32 y=y0;y<=y1;y++){ at(x0,y); for(u32 x=x0;x<=x1;x++){ DAT=v>>8; DAT=v; } } TOP=NONE; }
 __attribute__((used)) void raw_fg(u32 x0,u32 x1,u32 y0,u32 y1){ u32 a=W(0x20000158),b=W(a); W(a)=W(a+4); raw_bg(x0,x1,y0,y1); W(a)=b; }
@@ -101,6 +101,7 @@ __attribute__((used)) void logo_hook(void){ F(void(*)(void),0xd8be)(); TOP=NONE;
 /* What the GPS chip has to add, spread over spare bits of its lockout list: 1 past usual, 2 too early, 3 drop mute? | amount << 2 | sequence << 7 */
 #define ASKT H(0x20000ed4)           /* ms left to answer "Drop mute?" */
 #define ASKN H(0x20000ed6)           /* the last question, so that each is asked once */
+#define HIT H(0x20000ed8)            /* laser: how fast you were going when it hit. 0x100 | speed, or 0x200 without GPS */
 #define DONE B(0x20000ed3)           /* it was answered with Mute */
 APART static u32 note(void){ u32 v=0; for(u32 i=0;i<10;i++) v|=(FRAME[0x1a+i]>>6&1u)<<i; return B(0x2000026e)==1?v:0; }
 /* two small lines at the right edge */
@@ -179,6 +180,11 @@ APART static void odd(u32 kind,u32 n,u32 q,int from){
       u32 m=n*30; char*p=s; if(!ft) dist(s,m,0); else if(m<300) cat(num(p,udiv(m*328+5000,10000)*100)," ft"); else { m=udiv(m+80,161); p=num(p,udiv(m,10)); *p++='.'; cat(num(p,m-10*udiv(m,10))," mi"); }
   (void)q; lines(kind==1?"past usual":"too early",SOFT,s,AMBER,from);
 }
+/* the speed at the first moment of a laser alert, kept until that alert is over */
+APART static u32 hit(u32 on){
+  u32 h=HIT; if(!on && !(H(0x20000024)&8)) h=0; else if(!h) h=B(0x2000026e)==1?0x100u|B(0x20000272):0x200;
+  HIT=(u16)h; return h;
+}
 static void alert(void){
   u32 ty=B(INFO), a=W(INFO+4), f=W(INFO+8), st=B(0x2000017a), poi=B(0x20000277), pd=H(0x2000027a), ft=B(0x2000051c)==1; char s[12];
   if(ty==2){ camera(a&255,H(INFO+6),B(INFO+8)==1); return; }
@@ -186,7 +192,11 @@ static void alert(void){
     u32 v=B(0x20000272), t=3u<<28|v|ft<<8; if(TOP==t) return;
     rows(0,20); middle(16,MSG,"Over speed",RED); end(); rows(20,32); cat(num(s,v),ft?" mph":" km/h"); middle(29,TINY,s,SOFT); end(); TOP=t; BOT=0; return;
   }
-  if(ty==4){ if(TOP!=4u<<28){ rows(0,32); middle(26,LASER,"Laser",cols[4]); end(); TOP=4u<<28; BOT=0; } return; }
+  if(ty==4){
+    if(TOP>>28==4) return;                    /* painted once, so the speed stays what it was at the hit */
+    u32 h=hit(1); rows(0,32); if(h&0x100){ const char*unit=ft?"mph":"km/h"; say(3,26,LASER,"Laser",cols[4]); num(s,h&255); int x=157-width(SMALL,unit); right(x-3,26,BIG,s,WHITE); say(x,26,SMALL,unit,SOFT); } else middle(26,LASER,"Laser",cols[4]);
+    end(); TOP=4u<<28; BOT=0; return;
+  }
   if(ty>12 || !names[ty][0]) return;
   /* the corner: why it is muted, a camera ahead, or how many days it has been seen */
   u32 mute=st==3||st==4, lab=0;

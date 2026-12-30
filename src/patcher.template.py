@@ -155,7 +155,7 @@ def slot(n):
 # K blk4 to K blk9: ranges where car sensors are commonly reported. Nothing near 24.125 or 24.150 GHz, where K police guns are centred.
 KBLOCKS = [(24050,24079),(24158,24165),(24171,24180),(24181,24193),(24205,24219),(24220,24250)]
 
-def patch(fw, mute, release, extras=True, ka=True, kblocks=KBLOCKS, build=11):
+def patch(fw, mute, release, extras=True, ka=True, kblocks=KBLOCKS, build=12):
     if not 0 <= build <= 39:
         sys.exit("build must be 0 to 39")
     if not 200 <= mute < release <= 2000:
@@ -239,7 +239,7 @@ if __name__ == "__main__":
     p.add_argument("--mute", type=int, default=400); p.add_argument("--release", type=int, default=475)
     p.add_argument("--radius-only", action="store_true"); p.add_argument("--no-ka", action="store_true")
     p.add_argument("--kblock", action="append")
-    p.add_argument("--build", type=int, default=11, help="0-39; change it each time you rebuild with new options")
+    p.add_argument("--build", type=int, default=12, help="0-39; change it each time you rebuild with new options")
     a = p.parse_args()
     kb = parse_kblocks(a.kblock)
     if not a.radius_only and (a.mute, a.release) != (400, 475):
