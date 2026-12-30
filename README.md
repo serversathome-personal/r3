@@ -191,6 +191,8 @@ K blk4 to K blk9 come right after Uniden's K blk3 in the menu. Each has its own 
 | Weak | Dropped below 4 bars, normal alert at 4 or 5 |
 | Mute | Shown on screen, silent |
 
+**Weak or On?** A K block works everywhere you drive, unlike a lockout, which only works at one spot. **On** hides the whole range at any strength, so a police gun that has drifted into it never shows at all. **Weak** still alerts at 4 or 5 bars, but a car sensor right beside you can reach that too. On is a reasonable choice for the ranges furthest from 24.125 and 24.150, marked in the [table below](#recommended-k-block-settings), or if police near you rarely use K band. **Mute** is a middle option: you see the alert but don't hear it.
+
 Uniden's K blk1 to K blk3 work exactly as before.
 
 ## Recommended K block settings
@@ -210,8 +212,6 @@ All nine blocks. K blk1 to K blk3 are Uniden's own, and their ranges here were r
 | K&nbsp;blk9 | Added | 24.220&NoBreak;–&NoBreak;24.250 | Honda Odyssey, others | **Off**, Weak if needed |
 
 "Weak if needed" means turn it on if you get false alerts in that range.
-
-**Weak or On?** A K block works everywhere you drive, unlike a lockout, which only works at one spot. **On** hides the whole range at any strength, so a police gun that has drifted into it never shows at all. **Weak** still alerts at 4 or 5 bars, but a car sensor right beside you can reach that too. On is a reasonable choice for the ranges furthest from 24.125 and 24.150, marked above, or if police near you rarely use K band. **Mute** is a middle option: you see the alert but don't hear it.
 
 **None of the added blocks covers 24.125 or 24.150 GHz**, where K-band police guns are centred. Guns are allowed to drift well away from centre, so no K block is completely free of police risk. The car makes come from owner reports online, not measurements, and one make can use several frequencies. Trust what your own detector shows.
 
