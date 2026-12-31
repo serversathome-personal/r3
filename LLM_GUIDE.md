@@ -31,6 +31,8 @@ python3 bench/core/build.py       # rebuilds the emulator core
 
 ## The web builder
 
+**Every public change of the firmware gets a new version.** Add it on top of `docs/releases.js`, run `python3 src/release.py` (it writes `CHANGELOG.md` and refuses if the README, web page or hash still belong to the old version), push, then publish a GitHub release tagged `v<number>` with the text from `python3 src/release.py --notes <number>`. Watchers are alerted by the release, not by the push. Never attach a firmware file.
+
 `docs/` is served by GitHub Pages. `docs/patch.js` repeats `patch()` from `r3_mod.py` for the default full file only, and `docs/payload.js` is generated. If you change the added code, a hook, a default or a version number, change both patchers and update the hashes in `docs/patch.js` and `README.md`. The page refuses to hand over a file whose hash does not match, so a missed step shows up as "final check".
 
 ## Container format

@@ -2,6 +2,8 @@
 
 Custom firmware for the **original-hardware Uniden R3**, built on Uniden's own v1.66 (UI 166, DSP 222, GPS 122). It redraws every screen, learns false alerts by itself, and tells you things the stock detector keeps quiet about. The radar chip's code is untouched, so detection range is exactly what Uniden shipped.
 
+**Latest version: [v11](https://github.com/serversathome-personal/r3/releases/latest)**, which shows as 972. 222. 932. See [what changed in each version](CHANGELOG.md), or [get an alert when there is a new one](#get-told-about-new-versions).
+
 ![The settings wheel](docs/pics/settings-wheel.gif)
 
 **Jump to:** [install it](#install-it) · [the new screens and how to use them](#the-new-screens) · [what else it does](#what-it-does) · [K block settings](#recommended-k-block-settings) · [limits](#limits-to-know-about)
@@ -27,7 +29,7 @@ The R7, R4, R8 and other models need their own work. Do not flash this on them.
 
 1. On [Uniden's R3 download page](https://www.uniden.info/download/index.cfm?s=R3), download firmware **1.66 dated 11/16/2026** (`R3_20261113.zip`) and the **R Series Tool** for Windows (tested with v2.27).
 2. Open the [firmware builder](https://serversathome-personal.github.io/r3/) and choose the zip. No need to unzip it.
-3. Save `R3_full.bin`.
+3. Save `R3_v11.bin`.
 
 The builder accepts only that exact Uniden file, and it checks the finished file against the tested version before you can save it.
 
@@ -37,11 +39,22 @@ There is no ready-made firmware here because almost all of it is Uniden's copyri
 
 1. Unplug the detector's power cord. Use only the USB cable, and never disconnect it during an update.
 2. **Rehearse with stock.** Open the R Series Tool, click **Start Update**, tick **Recovery Mode**, and update. If this fails, stop.
-3. Click **Download Files**, open `R3_full.bin`, and click **Start Download**. The version should read **972. 222. 932**. Restart the detector several times and wait for "GPS Connected".
+3. Click **Download Files**, open `R3_v11.bin`, and click **Start Download**. The version should read **972. 222. 932**. Restart the detector several times and wait for "GPS Connected".
 
 ### 3. Set your K blocks
 
 Press Menu, use Vol + or Vol − to reach K blk4 to K blk9, and press Menu to change each one (Mute steps back). See the [recommended settings](#recommended-k-block-settings).
+
+### Get told about new versions
+
+The detector can't check for updates itself. To get an alert from GitHub (you need a free account):
+
+1. On a computer, open [this repository](https://github.com/serversathome-personal/r3) and click the arrow beside **Watch**, at the top.
+2. Choose **Custom**, tick **Releases**, and click **Apply**.
+
+No account? Add the [release feed](https://github.com/serversathome-personal/r3/releases.atom) to a feed reader, or open the [firmware builder](https://serversathome-personal.github.io/r3/#update) now and then and pick the version you have. It lists what you're missing.
+
+**To update,** make a new file in the builder and flash it with **Download Files**, the same way as the first time.
 
 ### Going back to stock
 
@@ -248,7 +261,7 @@ The emulator cannot prove how the detector's loader behaves or how it receives r
 Use this to change the K block ranges or to turn off Ka learning. It needs Python 3 and nothing else.
 
 ```
-python3 r3_mod.py R3_v166.222.122_db261110.bin R3_full.bin
+python3 r3_mod.py R3_v166.222.122_db261110.bin R3_v11.bin
 ```
 
 | File | SHA-256 | Shows as |
@@ -262,6 +275,7 @@ Options: `--no-ka`, `--kblock 5=24.158-24.165` to change a range. Add `--build 1
 
 | Path | What it is |
 |---|---|
+| `CHANGELOG.md` | What changed in each version |
 | `docs/` | The firmware builder web page |
 | `r3_mod.py` | The same patcher in Python, with more options |
 | `src/` | C source for the added code, and the script that rebuilds both patchers |
