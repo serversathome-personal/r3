@@ -4,11 +4,13 @@ Find the number your detector showed when you flashed it. Everything above it is
 
 Version numbers that are missing here were test builds and were never published.
 
-## v12: Dark at sunset, bright at sunrise
+## v13: Dark at sunset, bright at sunrise
 
-Shows as **973. 222. 933** · 2027-01-01
+Shows as **974. 222. 934** · 2027-01-01
 
-- Auto dim can follow the sun: set Bright time to Sunrise and Dim time to Sunset. It uses your GPS position, so it is right all year, and the time zone and DST settings don't matter.
+- With brightness on Auto, the screen changes at sunset and sunrise by itself. It uses your GPS position, so it is right all year, and the time zone and DST settings don't matter.
+- Bright time and Dim time are gone from the menu. If you had set your own times, they no longer apply.
+- Bright level and Dim level are now called Day brightness and Night brightness. Set Night brightness to Dark for a black screen that still lights up for alerts.
 
 ## v11: Your speed on the laser screen
 

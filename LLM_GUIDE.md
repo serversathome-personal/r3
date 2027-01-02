@@ -41,7 +41,7 @@ python3 bench/core/build.py       # rebuilds the emulator core
 - Then UI, DSP and GPS, each padded to `(len // 512 + 1) * 512` and followed by a 9-byte trailer: u16 `model << 10 | version`, then `DRSWMAI`, `DRSWDSP` or `DRSWSUB`. R3 is model 3. The GPS trailer has the same form.
 - Then databases, then sections for new hardware (`N2UI`, `N3DS`, `N3GP`), which are encrypted and left alone.
 - Encoding: in each group of 4 bytes the 2-bit pairs are transposed, then a key is subtracted. Keys: UI 182, DSP 184, GPS 183. See `decode` and `encode` in `r3_mod.py`.
-- Each image carries its version word at `0x100`. **The updater skips any section whose version equals the detector's**, so modified sections need their own numbers. Here: UI `960 + build`, GPS `920 + build` (build 13 is the current one), radius-only GPS `910 + build`.
+- Each image carries its version word at `0x100`. **The updater skips any section whose version equals the detector's**, so modified sections need their own numbers. Here: UI `960 + build`, GPS `920 + build` (build 14 is the current one), radius-only GPS `910 + build`.
 - No signature or hash check was found for original hardware.
 
 ## Hardware
@@ -121,7 +121,7 @@ Sighting records are 16 bytes: position, frequency, first day, up to three more 
 
 Uniden's screen logic still runs, but its pixel writers return at once (`OFF` in the patcher). `screen.c` paints the result: every pixel once, already blended. Uniden's fonts and pictures at `0x14268` to `0x1bb5c` are replaced by Barlow lettering (3 bits a pixel, `src/fonts/make_fonts.py`) and code.
 
-**Dimming by the sun.** `sun_up()` in `gps.c` works out from date, UTC time and position whether the sun is up, and `sun_hook` puts the answer in bits 2 and 3 (up, down) of byte 11 of the once-a-second status message, where stock uses only bits 0 and 1. `dim_hook` in `ui.c` stands in for Uniden's `0xd7dc` (hour, minute to brightness level) at `0xd94c` and `0x0574`. The two choices are bits 16 and 17 of our settings word.
+**Dimming by the sun.** `sun_up()` in `gps.c` works out from date, UTC time and position whether the sun is up, and `sun_hook` puts the answer in bits 2 and 3 (up, down) of byte 11 of the once-a-second status message, where stock uses only bits 0 and 1. `dim_hook` in `ui.c` stands in for Uniden's `0xd7dc` (hour, minute to brightness level) at `0xd94c` and `0x0574`. It only matters with brightness on Auto. `nav_hook` leaves out menu items 54, 55 and 57 (the door to the submenu and its two times); 56 and 58 are the two levels.
 
 **Size.** The UI image must stay at 230 update blocks (117,759 bytes), the most a real R3 has taken. New code therefore goes into Uniden functions that can no longer run (`ROOMS` in `src/build.py`). The build compiles once, then places each function in the gap it fills best. Before adding a gap, check that nothing outside reads a constant or string inside it: `0xfa2c` to `0xfb30` looks unused but holds text.
 

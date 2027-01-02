@@ -2,13 +2,13 @@
 
 Custom firmware for the **original-hardware Uniden R3**, built on Uniden's own v1.66 (UI 166, DSP 222, GPS 122). It redraws every screen, learns false alerts by itself, and tells you things the stock detector keeps quiet about. The radar chip's code is untouched, so detection range is exactly what Uniden shipped.
 
-**Latest version: [v12](https://github.com/serversathome-personal/r3/releases/latest)**, which shows as 973. 222. 933. See [what changed in each version](CHANGELOG.md), or [get an alert when there is a new one](#get-told-about-new-versions).
+**Latest version: [v13](https://github.com/serversathome-personal/r3/releases/latest)**, which shows as 974. 222. 934. See [what changed in each version](CHANGELOG.md), or [get an alert when there is a new one](#get-told-about-new-versions).
 
 ![The settings wheel](docs/pics/settings-wheel.gif)
 
 **Jump to:** [install it](#install-it) · [the new screens and how to use them](#the-new-screens) · [what else it does](#what-it-does) · [K block settings](#recommended-k-block-settings) · [limits](#limits-to-know-about)
 
-> **Read this first.** This is unofficial and not made or approved by Uniden. A bad flash can brick a detector. **This version (973. 222. 933) has not been confirmed on a real R3 yet.** The one before it (v11) runs on **one** R3. The newest features have only been tested in an emulator. Radar detectors are illegal in some places, including in vehicles in Virginia and Washington, DC. Check your local law.
+> **Read this first.** This is unofficial and not made or approved by Uniden. A bad flash can brick a detector. **This version (974. 222. 934) has not been confirmed on a real R3 yet.** The one before it (v11) runs on **one** R3. The newest features have only been tested in an emulator. Radar detectors are illegal in some places, including in vehicles in Virginia and Washington, DC. Check your local law.
 
 ## Will it work on mine?
 
@@ -29,7 +29,7 @@ The R7, R4, R8 and other models need their own work. Do not flash this on them.
 
 1. On [Uniden's R3 download page](https://www.uniden.info/download/index.cfm?s=R3), download firmware **1.66 dated 11/16/2026** (`R3_20261113.zip`) and the **R Series Tool** for Windows (tested with v2.27).
 2. Open the [firmware builder](https://serversathome-personal.github.io/r3/) and choose the zip. No need to unzip it.
-3. Save `R3_v12.bin`.
+3. Save `R3_v13.bin`.
 
 The builder accepts only that exact Uniden file, and it checks the finished file against the tested version before you can save it.
 
@@ -39,7 +39,7 @@ There is no ready-made firmware here because almost all of it is Uniden's copyri
 
 1. Unplug the detector's power cord. Use only the USB cable, and never disconnect it during an update.
 2. **Rehearse with stock.** Open the R Series Tool, click **Start Update**, tick **Recovery Mode**, and update. If this fails, stop.
-3. Click **Download Files**, open `R3_v12.bin`, and click **Start Download**. The version should read **973. 222. 933**. Restart the detector several times and wait for "GPS Connected".
+3. Click **Download Files**, open `R3_v13.bin`, and click **Start Download**. The version should read **974. 222. 934**. Restart the detector several times and wait for "GPS Connected".
 
 ### 3. Set your K blocks
 
@@ -139,16 +139,15 @@ Two settings have clearer names: **Left side** is Uniden's "Display", and **Righ
 
 ### Dark at night, by the sun
 
-The screen can go dark at sunset and bright at sunrise by itself, all year and wherever you drive. It works out the sun from your GPS position, so the time zone and DST settings don't matter.
+With brightness on **Auto**, the screen changes at sunrise and sunset by itself, all year and wherever you drive. It works out the sun from your GPS position, so the time zone and DST settings don't matter. Uniden's Bright time and Dim time are gone from the menu, because nothing needs setting.
 
-1. With no alert showing, hold **Mute** until the brightness changes. Repeat until it says **Auto**. The next steps are hidden without it.
-2. Press **Menu**, go to **Auto dim setting**, and press **Menu** again to open it.
-3. Set **Bright time** to **Sunrise** and **Dim time** to **Sunset**. Each is one step past the last time on the wheel, or one step before the first with **Mute**.
-4. Set **Dim level** to **Dark** for a black screen that still lights up for alerts. **Off** stays black even during an alert.
+- **Auto** is how the detector ships. To get back to it, hold **Mute** with no alert showing until the brightness changes, and repeat until it says **Auto**.
+- **Day brightness** and **Night brightness** are in the menu right after Dark mode, and only while brightness is on Auto. They are Uniden's "Bright level" and "Dim level".
+- For a black screen at night, set **Night brightness** to **Dark**. Alerts still light it up. **Off** stays black even during an alert.
 
-![Bright time set to Sunrise](docs/pics/set-sunrise.png)
+![Night brightness set to Dark](docs/pics/set-night.png)
 
-You can also mix them, such as bright at 6:30 AM and dark at sunset. It switches within about 3 minutes of the real sunrise and sunset (5 in Alaska). After power-on it needs a GPS fix first; until then it goes by the clock if it has one, and is bright if not.
+It switches within about 3 minutes of the real sunrise and sunset (5 in Alaska). At night the screen stays bright after power-on until GPS has a fix.
 
 ### Driving
 
@@ -274,15 +273,15 @@ The emulator cannot prove how the detector's loader behaves or how it receives r
 Use this to change the K block ranges or to turn off Ka learning. It needs Python 3 and nothing else.
 
 ```
-python3 r3_mod.py R3_v166.222.122_db261110.bin R3_v12.bin
+python3 r3_mod.py R3_v166.222.122_db261110.bin R3_v13.bin
 ```
 
 | File | SHA-256 | Shows as |
 |---|---|---|
 | Uniden's 1.66 | `d356b93a2a86511a2c4baff4fcd1472311764088fa6a0de9e492d2328a5153c3` | 166. 222. 122 |
-| Full | `8f166da08ccadd48b86d836e733b9fce6941ecf58c525ecdfcef2ec9552b6f48` | 973. 222. 933 |
+| Full | `5634121e0b879ec807c305334bb5bc0355923d4df2be9b04014a90233a27d459` | 974. 222. 934 |
 
-Options: `--no-ka`, `--kblock 5=24.158-24.165` to change a range. Add `--build 14` (then 15, and so on, up to 39) each time you change options, or Uniden's updater sees the same version and skips it.
+Options: `--no-ka`, `--kblock 5=24.158-24.165` to change a range. Add `--build 15` (then 16, and so on, up to 39) each time you change options, or Uniden's updater sees the same version and skips it.
 
 ## What's here
 
