@@ -1,7 +1,7 @@
 /* Browser version of ../r3_mod.py, default options only. It makes one fixed file and checks
    its SHA-256 before handing it over, so it can't quietly drift from the Python one. */
 const STOCK = "d356b93a2a86511a2c4baff4fcd1472311764088fa6a0de9e492d2328a5153c3";
-const RESULT = "5634121e0b879ec807c305334bb5bc0355923d4df2be9b04014a90233a27d459";
+const RESULT = "bb828985dcd459d398e5b1046e8a81ce4a2e4fac76d555182a3b640d3811254a";
 const UI = {off: 0x18, slot: 115200, key: 182, len: 115044}, GPS = {off: 0x2ba2a, slot: 25088, key: 183, len: 24988};
 const KBLOCKS = [[24050,24079],[24158,24165],[24171,24180],[24181,24193],[24205,24219],[24220,24250]];
 
@@ -81,14 +81,14 @@ async function build(fw) {
   put(g, 0x38a4, "8004400e", bl(0x38a4, G.list_hook)); put(g, 0x3800, "0004800f", bl(0x3800, G.alt_hook)); put(g, 0x38ae, "00203c49", bl(0x38ae, G.note_hook)); put(g, 0x37e2, "40186f49", bl(0x37e2, G.sun_hook));
   need(uv.getUint16(0x5122, true) === 0x227f, "code at 0x5122"); uv.setUint16(0x5122, 0x221f, true);
   put(u, 0x9fc2, "d6480078", bl(0x9fc2, U.act_hook));
-  put(u, 0x9f48, "4030c068", bl(0x9f48, U.back_hook)); for (const at of [0xab46, 0xab56, 0xab7a, 0xab8a, 0xabba, 0xac46]) hook(u, at, 0xa34c, U.hold_hook); hook(u, 0xd94c, 0xd7dc, U.dim_hook); hook(u, 0x0574, 0xd7dc, U.dim_hook); put(u, 0x4a04, "47480069", bl(0x4a04, U.mute_hook));
+  put(u, 0x9f48, "4030c068", bl(0x9f48, U.back_hook)); for (const at of [0xab46, 0xab56, 0xab7a, 0xab8a, 0xabba, 0xac46]) hook(u, at, 0xa34c, U.hold_hook); hook(u, 0xd94c, 0xd7dc, U.dim_hook); hook(u, 0x0574, 0xd7dc, U.dim_hook); put(u, 0x50a4, "b448807a", bl(0x50a4, U.count_hook)); put(u, 0x4a04, "47480069", bl(0x4a04, U.mute_hook));
   for (const at of [0x81da, 0x8222, 0x824e, 0x880a, 0x8836, 0x9590, 0x95ca]) hook(u, at, 0x338e, U.pressed);
   for (const [f, l] of [[0x10e24, [0x1171c, 0x117d8, 0x118ce, 0x119b6, 0x11ae8, 0x11b56]], [0x10f8c, [0x11936, 0x11ab2, 0x11b16, 0x11b84]], [0x10ff2, [0x11888, 0x1194e, 0x11abc, 0x11b2a]],
     [0x11086, [0x118c0, 0x119a8, 0x11ada, 0x11b48]], [0x110f6, [0x1192e, 0x11aa8, 0x11b20, 0x11b8e]]]) for (const at of l) hook(u, at, f, 0xd0f8);
   for (const [v, list] of [[uv, TIGHT_UI], [gv, TIGHT_GPS]]) for (const [at, old, now] of list) { need(v.getUint16(at, true) === old, "code at 0x" + at.toString(16)); v.setUint16(at, now, true); }
   KBLOCKS.forEach(([lo, hi], i) => { uv.setUint16(U.kblocks + 4*i, lo, true); uv.setUint16(U.kblocks + 4*i + 2, hi, true); });
   uv.setUint32(U.learn_bands, 0x17, true);
-  const uiVer = 974, gpsVer = 934;
+  const uiVer = 975, gpsVer = 935;
   need(uv.getUint32(0x100, true) === (3 << 10 | 166) && gv.getUint32(0x100, true) === 122, "version words");
   uv.setUint32(0x100, 3 << 10 | uiVer, true); gv.setUint32(0x100, gpsVer, true);
   const head = fw.slice(0, UI.off), hv = view(head);

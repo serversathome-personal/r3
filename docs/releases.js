@@ -1,10 +1,17 @@
 /* Every public version, newest first. This one list feeds the web page, CHANGELOG.md and the GitHub release notes.
    Add the new version on top, then run: python3 src/release.py */
 const RELEASES = [
-  {"v": 13, "shows": "974. 222. 934", "date": "2027-01-01", "title": "Dark at sunset, bright at sunrise",
+  {"v": 14, "shows": "975. 222. 935", "date": "2027-01-02", "title": "Dark at sunset, bright at sunrise",
    "new": ["With brightness on Auto, the screen changes at sunset and sunrise by itself. It uses your GPS position, so it is right all year, and the time zone and DST settings don't matter.",
            "Bright time and Dim time are gone from the menu. If you had set your own times, they no longer apply.",
-           "Bright level and Dim level are now called Day brightness and Night brightness. Set Night brightness to Dark for a black screen that still lights up for alerts."]},
+           "Bright level and Dim level are now called Day brightness and Night brightness. Set Night brightness to Dark for a black screen that still lights up for alerts.",
+           "Right side can show Voltage, so you can have the compass and the battery together, or None for a cleaner screen.",
+           "Lockouts in the menu: how many are saved out of 500.",
+           "The menu is in a better order, with related settings together and the erase pages near the end.",
+           "Fixed: a piece of the alert screen stayed above and below the compass arrow after an alert.",
+           "MRCD tone and Gatso tone now use the wheel, like the other tones.",
+           "Fixed: with MRCD on, Priority did not show which of Ka and MRCD goes first. It now has Ka first, MRCD first and Signal.",
+           "Fixed: the Right side page in the menu was unreadable with GPS off."]},
   {"v": 11, "shows": "972. 222. 932", "date": "2026-12-30", "title": "Your speed on the laser screen",
    "new": ["The laser screen shows how fast you were going at the moment of the hit. The number stays put after you brake."]},
   {"v": 10, "shows": "971. 222. 931", "date": "2026-12-30", "title": "New display and settings wheel",

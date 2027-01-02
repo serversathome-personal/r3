@@ -91,7 +91,7 @@ static char*pad(char*p,u32 v,u32 d){ char b[8]; char*e=num(b,v); for(u32 n=(u32)
 static int same(const char*a,const char*b){ while(*a && *a==*b){ a++; b++; } return *a==*b; }
 
 __attribute__((used)) void clear_hook(void){ W(W(0x20000158))=0; if(TOP==0 && BOT==0) return; box(0,0,160,32,0); TOP=0; BOT=0; }
-__attribute__((used)) void boot_clear(void){ for(u32 a=0x20000e90;a<0x20000ed0;a+=4) W(a)=NONE; W(0x20000ed0)=0; W(0x20000ed4)=0; W(0x20000ed8)=0; for(u32 i=0;i<8;i++) RAWS[i]=0; LABEL=0; SEENF=0; clear_hook(); }
+__attribute__((used)) void boot_clear(void){ for(u32 a=0x20000e90;a<0x20000ed0;a+=4) W(a)=NONE; W(0x20000ed0)=0; W(0x20000ed4)=0; W(0x20000ed8)=0; W(0x20000edc)=0xffff0000u; for(u32 i=0;i<8;i++) RAWS[i]=0; LABEL=0; SEENF=0; clear_hook(); }
 /* the self-test screens (held buttons at power-on) and the moving dot of the dark display keep Uniden's look */
 APART __attribute__((used)) void raw_bg(u32 x0,u32 x1,u32 y0,u32 y1){ u32 v=W(W(0x20000158)); for(u32 y=y0;y<=y1;y++){ at(x0,y); for(u32 x=x0;x<=x1;x++){ DAT=v>>8; DAT=v; } } TOP=NONE; }
 __attribute__((used)) void raw_fg(u32 x0,u32 x1,u32 y0,u32 y1){ u32 a=W(0x20000158),b=W(a); W(a)=W(a+4); raw_bg(x0,x1,y0,y1); W(a)=b; }
@@ -239,22 +239,26 @@ __attribute__((used)) void alert_hook(u32 a,u32 b,u32 c){ stock_alert(a,b,c); al
 /* ---- driving, with the display on ---- */
 static const char way[8][3]={"N","NE","E","SE","S","SW","W","NW"};
 static void arrow(int cx,u32 dir){
+  box((u32)cx-12,0,25,3,0); box((u32)cx-12,28,25,1,0);          /* its cell is 29 rows high, the arrow 25 */
   const u8*g=glyph(ARROW0+(dir&1)),*d=FONTS+half(g); u32 q=dir>>1; u16 L[8]; shades(L,SOFT,0);
   for(u32 y=0;y<25;y++){ at((u32)cx-12,y+3); for(u32 x=0;x<25;x++){ u32 u=q==0?x:q==1?y:q==2?24-x:24-y, v=q==0?y:q==1?24-x:q==2?24-y:x, k=L[shade(d,v*25+u)]; DAT=k>>8; DAT=k; } }
 }
+static char*tenths(char*p,u32 v){ u32 w=udiv(v,10); p=num(p,w); *p++='.'; return num(p,v-10*w); }
 static void idle(void){
-  u32 left=B(0x20000178), side=B(0x2000052d), fix=B(0x2000026e)==1, v=0, h=B(0x20000271)&7, sec=B(0x2000026f), min=B(0x20000270); char s[12],r[10]; s[0]=0; const char*unit="";
+  u32 left=B(0x20000178), side=B(0x2000052d), fix=B(0x2000026e)==1, v=0, h=B(0x20000271)&7, sec=B(0x2000026f), min=B(0x20000270); char s[12],r[10]; s[0]=0; { u32 k=kset()>>18&3; if(k) side=k+2; } const char*unit="";
   u32 pace=0; if(side==1){ u32 w=SWEEP+H(0x20000624); if(w>=3200) w=0; SWEEP=(u16)w; pace=udiv(w,20); }
   if(left>1){
     if(left==4) v=B(0x20000014); else if(left==5) v=h; else if(left<4) v=H(0x20000274)|(u32)B(0x20000276)<<16; else v=B(0x20000272)|(left==8?h<<16:0);
   }
+  int rv=side==3?3+width(SMALL,"V"):0; u32 volts=B(0x20000014); if(side==3) v^=volts<<8;
   u32 mode=B(0x20000525)!=1?0:B(0x20000154)?1:2, t=(left<<24|side<<20|fix<<19|(B(0x2000051b)&7)<<16|mode<<14)^v*0x10003u^(side?0:min*0x101u+sec*0x4001u)^0x60000000u;
   if(BOT>>28!=6) TOP=NONE;
   if(TOP!=t){
     TOP=t; u32 c=accent(); int x; rows(0,29); r[0]=0; u32 pm=0;
     if(side==0){ if(sec>=24) cat(r,"-:--"); else { pm=sec>=12; char*p=num(r,hour12(sec)); *p++=':'; pad(p,min,2); } }
     else if(side==2) cat(r,mode==0?"Advanced":mode==1?"Highway":"City");
-    if(left==4){ char*p=num(s,udiv(v,10)); *p++='.'; num(p,v-10*udiv(v,10)); unit="V"; }
+    else if(side==3) tenths(r,volts);
+    if(left==4){ tenths(s,volts); unit="V"; }
     else if(left>1){
       if(left<4){ unit=left==2?"ft":"m"; char*p=s; if(B(0x20000276)==1) *p++='-'; v&=0xffff; if(v>=1000){ u32 k=udiv(v,1000); p=num(p,k); *p++=','; pad(p,v-1000*k,3); } else num(p,v); }
       else if(left==5) cat(s,way[h]);
@@ -269,8 +273,8 @@ static void idle(void){
       u32 uw=unit[0]?(u32)(4+width(SMALL,unit)):0, both=left==8; if(both && !r[0]){ cat(r,fix?way[h]:"--"); both=0; }
       int w=width(BIG,s)+(int)uw; if(left==5&&fix) w+=33; x=r[0]?both?3:8:80-w/2; x=say(x,26,BIG,s,c); if(uw) x=say(x+4,26,SMALL,unit,SOFT);
       if(left==5&&fix){ upto(x+8); arrow(x+20,h); CX=(u16)(x+33); }
-      if(both && fix){ int e=side?152-width(SMALL,r):155-width(FREQ,r); say((x+e-width(VAL,way[h]))/2,26,VAL,way[h],SOFT); }
-      if(r[0]) right(side==2?153:155,26,side==2?SMALL:FREQ,r,SOFT);
+      if(both && fix){ int e=side==2?152-width(SMALL,r):155-rv-width(FREQ,r); say((x+e-width(VAL,way[h]))/2,26,VAL,way[h],SOFT); }
+      if(r[0]) right(side==2?153:155-rv,26,side==2?SMALL:FREQ,r,SOFT); if(rv) say(158-rv,26,SMALL,"V",SOFT);
     }
     end();
   }
@@ -306,12 +310,12 @@ enum { NUMBER=64, SPEED, SIGNED, COLOR, PERCENT };       /* below 64: which list
 typedef struct { u8 it,var,n; signed char base,step; u8 names; } Wheel;
 static const Wheel wheels[]={
   {1,0x37,8,7,-1,PERCENT},{2,0x38,8,7,-1,PERCENT},{3,0x39,8,7,-1,PERCENT},{6,0x66,5,0,1,3},{8,0x36,9,9,5,SPEED},{25,0x19,2,1,-1,5},{37,0x27,2,0,1,7},{38,0x4b,2,0,1,8},{40,0x1b,8,0,1,COLOR},{42,0x2e,5,5,-1,9},{43,0x1c,2,1,-1,10},
-  {44,0x44,12,1,1,NUMBER},{45,0x45,12,1,1,NUMBER},{48,0x46,12,1,1,NUMBER},{49,0x47,5,1,1,NUMBER},{50,0x48,12,1,1,NUMBER},{52,0x26,6,0,1,NUMBER},{53,0x50,3,4,-1,11},{56,0x4e,3,4,-1,11},
+  {44,0x44,12,1,1,NUMBER},{45,0x45,12,1,1,NUMBER},{46,0x49,12,1,1,NUMBER},{47,0x68,12,1,1,NUMBER},{48,0x46,12,1,1,NUMBER},{49,0x47,5,1,1,NUMBER},{50,0x48,12,1,1,NUMBER},{52,0x26,6,0,1,NUMBER},{53,0x50,3,4,-1,11},{56,0x4e,3,4,-1,11},
   {58,0x4f,5,4,-1,11},{60,0x31,19,0,5,SPEED},{62,0x1f,12,9,5,SPEED},{63,0x20,25,-12,1,SIGNED} };
 /* lists of names; the first of each is the title, where Uniden's text does not give one */
-static const char lists[]="Mode\0City\0Advanced\0Highway\n" "Right side\0Mode\0Time\0Scan\n" "\0Off\0On\0Weak\0Mute\n" "\0Auto\0001000 ft\0002000 ft\0002500 ft\0003000 ft\n"
-  "\0Auto\000300 m\000600 m\000760 m\000900 m\n" "K band\0Wide\0Narrow\n" "Ka band\0Narrow\0Wide\0Segments\n" "Priority\0Ka\0Signal\n" "\0X K\0X K Ka\n"
-  "\0Speed\0Spd+Comp\0Compass\0Voltage\0Altitude\n" "\0mph\0km/h\n" "\0Bright\0Dim\0Dimmer\0Dark\0Off\n" "\000200 m\000400 m\000600 m\n" "\0002 days\0003 days\0005 days\0Off\n" "\0Blue\0Amber\0Green\0Pink\0Gray\0Red\0White\0Purple\n";
+static const char lists[]="Mode\0City\0Advanced\0Highway\n" "Right side\0Mode\0Time\0Scan\0Voltage\0None\n" "\0Off\0On\0Weak\0Mute\n" "\0Auto\0001000 ft\0002000 ft\0002500 ft\0003000 ft\n"
+  "\0Auto\000300 m\000600 m\000760 m\000900 m\n" "K width\0Wide\0Narrow\n" "Ka width\0Narrow\0Wide\0Segments\n" "Priority\0Ka\0Signal\n" "\0X K\0X K Ka\n"
+  "\0Speed\0Spd+Comp\0Compass\0Voltage\0Altitude\n" "\0mph\0km/h\n" "\0Bright\0Dim\0Dimmer\0Dark\0Off\n" "\000200 m\000400 m\000600 m\n" "\0002 days\0003 days\0005 days\0Off\n" "\0Blue\0Amber\0Green\0Pink\0Gray\0Red\0White\0Purple\n" "Right side\0Mode\0Scan\0Voltage\0None\n" "Priority\0Ka first\0MRCD first\0Signal\n";
 APART static char*nth(char*p,u32 list,u32 k){
   const char*q=lists; while(list) if(*q++=='\n') list--; while(k) if(!*q++) k--; while(*q && *q!='\n') *p++=*q++; *p=0; return p;
 }
@@ -322,8 +326,15 @@ APART static u32 offer(u32 it,Offer*o,int to){
     o->n=3; o->names=0; if(to>=0){ B(0x20000525)=to!=1; B(0x20000154)=to==2; } return B(0x20000525)!=1?1:B(0x20000154)?2:0;
   }
   if(it==41){                                     /* no clock without GPS */
-    u32 g=B(0x200004fd)==1; o->n=g?3:2; o->names=g?1:15; if(to>=0){ if(!g) to*=2; B(0x20000529)=!to; B(0x2000052c)=to!=1; }
-    u32 k=B(0x20000529)?0:B(0x2000052c)?2:1; return g?k:k>>1;
+    u32 g=B(0x200004fd)==1; o->n=g?5:4; o->names=g?1:15;
+    if(to>=0){                                    /* Voltage and None are ours: Uniden is left on Mode */
+      if(!g && to) to++; u32 was=kset(), now=(was&~(3u<<18))|(to>2?(u32)to-2:0)<<18; if(now!=was){ KSET=now; set_append(now,SLOT); }
+      if(to>2) to=0; B(0x20000529)=!to; B(0x2000052c)=to!=1;
+    }
+    u32 k=kset()>>18&3; k=k?k+2:B(0x20000529)?0:B(0x2000052c)?2:1; return g||!k?k:k-1;
+  }
+  if(it==37 && B(0x2000052b)){                    /* with MRCD on, a third choice: which of the two goes first */
+    o->n=3; o->names=16; if(to>=0){ B(0x20000527)=to==2; B(0x20000528)=!to; } return B(0x20000527)?2:!B(0x20000528);
   }
   if(it==26){ o->n=3; o->names=6; if(to>=0){ B(0x2000051a)=!to; B(0x2000052a)=to==2; } return B(0x2000052a)?2:!B(0x2000051a); }
   if(it>=22 && it<=24){                           /* K blk1 to 3: three bytes, the one that is 0 counts */

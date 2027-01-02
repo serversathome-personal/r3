@@ -4,13 +4,20 @@ Find the number your detector showed when you flashed it. Everything above it is
 
 Version numbers that are missing here were test builds and were never published.
 
-## v13: Dark at sunset, bright at sunrise
+## v14: Dark at sunset, bright at sunrise
 
-Shows as **974. 222. 934** · 2027-01-01
+Shows as **975. 222. 935** · 2027-01-02
 
 - With brightness on Auto, the screen changes at sunset and sunrise by itself. It uses your GPS position, so it is right all year, and the time zone and DST settings don't matter.
 - Bright time and Dim time are gone from the menu. If you had set your own times, they no longer apply.
 - Bright level and Dim level are now called Day brightness and Night brightness. Set Night brightness to Dark for a black screen that still lights up for alerts.
+- Right side can show Voltage, so you can have the compass and the battery together, or None for a cleaner screen.
+- Lockouts in the menu: how many are saved out of 500.
+- The menu is in a better order, with related settings together and the erase pages near the end.
+- Fixed: a piece of the alert screen stayed above and below the compass arrow after an alert.
+- MRCD tone and Gatso tone now use the wheel, like the other tones.
+- Fixed: with MRCD on, Priority did not show which of Ka and MRCD goes first. It now has Ka first, MRCD first and Signal.
+- Fixed: the Right side page in the menu was unreadable with GPS off.
 
 ## v11: Your speed on the laser screen
 

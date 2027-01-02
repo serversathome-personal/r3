@@ -155,7 +155,7 @@ def slot(n):
 # K blk4 to K blk9: ranges where car sensors are commonly reported. Nothing near 24.125 or 24.150 GHz, where K police guns are centred.
 KBLOCKS = [(24050,24079),(24158,24165),(24171,24180),(24181,24193),(24205,24219),(24220,24250)]
 
-def patch(fw, mute, release, extras=True, ka=True, kblocks=KBLOCKS, build=14):
+def patch(fw, mute, release, extras=True, ka=True, kblocks=KBLOCKS, build=15):
     if not 0 <= build <= 39:
         sys.exit("build must be 0 to 39")
     if not 200 <= mute < release <= 2000:
@@ -183,6 +183,8 @@ def patch(fw, mute, release, extras=True, ka=True, kblocks=KBLOCKS, build=14):
         assert u[0x4a04:0x4a08].hex() == "47480069"          # ldr r0,=pins; ldr r0,[r0,#0x10]: the Mute button
         u[0x4a04:0x4a08] = bl(0x4a04, U["mute_hook"])
         hook(u, 0xd94c, 0xd7dc, U["dim_hook"]); hook(u, 0x0574, 0xd7dc, U["dim_hook"])
+        assert u[0x50a4:0x50a8].hex() == "b448807a"          # ldr r0,=message; ldrb r0,[r0,#10]
+        u[0x50a4:0x50a8] = bl(0x50a4, U["count_hook"])
         for at in (0xab46, 0xab56, 0xab7a, 0xab8a, 0xabba, 0xac46): hook(u, at, 0xa34c, U["hold_hook"])
         hook(u, 0x049e, 0xa6c8, U["cycle"])
         hook(u, 0xaae4, 0xa65a, U["block_hook"])
@@ -242,7 +244,7 @@ if __name__ == "__main__":
     p.add_argument("--mute", type=int, default=400); p.add_argument("--release", type=int, default=475)
     p.add_argument("--radius-only", action="store_true"); p.add_argument("--no-ka", action="store_true")
     p.add_argument("--kblock", action="append")
-    p.add_argument("--build", type=int, default=14, help="0-39; change it each time you rebuild with new options")
+    p.add_argument("--build", type=int, default=15, help="0-39; change it each time you rebuild with new options")
     a = p.parse_args()
     kb = parse_kblocks(a.kblock)
     if not a.radius_only and (a.mute, a.release) != (400, 475):

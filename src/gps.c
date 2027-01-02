@@ -252,7 +252,14 @@ __attribute__((used)) u32 sun_up(void){    /* from sunrise to sunset, the upper 
   int q=sn(l), e=cs(a)*((cs(l)*cs(h)+(q*15032>>14)*sn(h))>>14)+sn(a)*(q*6517>>14);
   return e>-3902515;                       /* -0.833 degrees */
 }
-__attribute__((used)) u32 sun_c(u32 v){ return v|(sun_up()?4:8); }             /* two more spare bits of that message; only filled in with a GPS fix */
+#define PART (*(volatile u8*)0x20000c0d)
+#define HOLD (*(volatile u16*)0x20000c0e)
+/* five more spare bits of that message; only filled in with a GPS fix. Bits 2-3: the sun. Bits 4-6: the number of saved
+   lockouts, two bits at a time from the top, bit 6 marking the first piece */
+__attribute__((used)) u32 sun_c(u32 v){
+  u32 p=PART; if(p>4) p=0; if(!p) HOLD=STORED; PART=(u8)(p+1);
+  return v|(sun_up()?4:8)|(HOLD>>(8-2*p)&3)<<4|(p?0:64);
+}
 __asm__(".section .text.stub4,\"ax\",%progbits\n.syntax unified\n.thumb\n.global sun_hook\n.thumb_func\nsun_hook:\n adds r0,r0,r1\n push {r4,lr}\n bl sun_c\n ldr r1,=0x200007c4\n pop {r4,pc}\n .pool\n");
 __asm__(".section .text.stub3,\"ax\",%progbits\n.syntax unified\n.thumb\n"
 ".global list_hook\n.thumb_func\nlist_hook:\n mov r1,r5\n push {r4,lr}\n bl list_c\n pop {r4,pc}\n"

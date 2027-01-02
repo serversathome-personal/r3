@@ -3,7 +3,6 @@ typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32;
 #define stock_cycle F(void(*)(void),0xa6c8)
 #define send_freq   F(void(*)(u32,u32),0x532c)
 #define stock_block F(int(*)(void),0xa65a)
-#define stock_nav   F(u32(*)(u32,u32),0x7c9e)
 #define stock_draw  F(u32(*)(void),0x742c)
 #define stock_accept F(void(*)(u32,u32),0xc24c)
 #define stock_delmute F(void(*)(void),0x9a0a)
@@ -35,13 +34,16 @@ typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32;
 #define DAY 56                       /* Uniden's "Bright level" and "Dim level" */
 #define NIGHT 58
 #define K0 75
-#define S0 81                        /* Mute Range, Auto Learn */
-#define NS 2
+#define S0 81                        /* Mute Range, Auto Learn, Lockouts */
+#define NS 3
+#define HELD 83                      /* how many lockouts are saved */
+#define ACC H(0x20000edc)
+#define COUNT H(0x20000ede)
 enum { OFF, ON, WEAK, MUTE };
 __attribute__((section(".text.entry"),used)) const volatile u16 kblocks[2*NK]={0};
 __attribute__((used)) const volatile u32 learn_bands=0x17;
 
-/* two bits per block, then bits 12-13 mute range, 14-15 days to learn (3 = off); 0 is the default for each. RAM copy is read back from the settings page whenever it does not carry the key (power-up). */
+/* two bits per block, then bits 12-13 mute range, 14-15 days to learn (3 = off), 18-19 right side (1 voltage, 2 nothing); 0 is the default for each. RAM copy is read back from the settings page whenever it does not carry the key (power-up). */
 static u32 kset(void){
   u32 v=KSET;
   if((v&0xfff00000u)!=KEY){ v=set_read(SLOT); if((v&0xfff00000u)!=KEY) v=KEY; KSET=v; }
@@ -96,6 +98,13 @@ APART __attribute__((used)) u32 dim_hook(u32 h,u32 m){
   if(B(0x200004fe)==1){ s=FRAME[9]>>2&3; if(!s || B(0x2000026e)!=1) s=SUN; }       /* no fix: as it last was. GPS off: bright, as ever */
   SUN=(u8)s; if(s){ h=s==1?12:0; m=0; }
   return F(u32(*)(u32,u32),0xd7dc)(h,m);
+}
+
+/* Runs once for each status message. The number of saved lockouts comes in five pieces of two bits, the first one marked */
+APART __attribute__((used)) u32 count_hook(void){
+  u32 s=FRAME[9]>>4, c=ACC;
+  if(FRAME[0]!=1) c=0; else if(s&4) c=4|(s&3); else if(c) c=c<<2|(s&3);
+  if(c>>10){ COUNT=(u16)(c&1023); c=0; } ACC=(u16)c; return FRAME[10];
 }
 
 /* Uniden reads the Mute button here. While "Drop mute?" is up, the press is an answer and goes no further */
@@ -160,17 +169,37 @@ APART __attribute__((used)) void accept_hook(u32 type,u32 level){
   }
   stock_accept(type,level);
 }
-__attribute__((used)) u32 nav_hook(u32 cur,u32 next){
-  if(cur==ITEM) return next?S0:69;
-  if(cur>=S0){ if(next) return cur==S0+NS-1?stock_nav(69,1):cur+1; return cur==S0?ITEM:cur-1; }
-  if(cur==69 && next) return ITEM;
-  if(cur>=K0){ if(next) return cur==K0+NK-1?25:cur+1; return cur==K0?24:cur-1; }
-  if(cur==DAY) return next?NIGHT:53;          /* brightness on Auto: two pages where Uniden had a door to four */
-  if(cur==NIGHT) return next?59:DAY;
-  u32 r=stock_nav(cur,next); if(r==54) return next?DAY:NIGHT;
-  if(next){ if(cur==24 && r==25) return K0; }
-  else { if(r==69) return S0+NS-1; if(cur==25 && r==24) return K0+NK-1; }
-  return r;
+/* The menu, in our order instead of Uniden's. The pages keep their numbers; only the steps between them change. GPS: shown only with GPS on */
+#define GPS |0x80
+static const u8 order[]={
+  0,1,2,3,                                                  /* mode, sensitivity */
+  11,12,25,13,26,27,28,29,30,31,32,33,34,35,36,14,          /* what it listens for: X, K, Ka, laser */
+  15,18,16,17,                                              /* K POP, Ka POP, MRCD, Gatso */
+  19,20,21,22,23,24,K0,K0+1,K0+2,K0+3,K0+4,K0+5,            /* false alarms: filters, K blocks */
+  37,39,9,10,44,45,48,49,46,47,50,                          /* how it tells you: priority, voice, tones */
+  51,52,60 GPS,61 GPS,                                      /* quieter: auto mute, quiet ride */
+  38 GPS,S0 GPS,S0+1 GPS,HELD GPS,                          /* lockouts */
+  40,42 GPS,41,43 GPS,53,DAY,NIGHT,59,                      /* the screen */
+  4,5 GPS,6 GPS,7 GPS,8 GPS,62 GPS,63 GPS,64 GPS,           /* GPS, cameras, speed limit, clock */
+  65,66 GPS,67,                                             /* battery, self test */
+  ITEM GPS,69 GPS,70 GPS,68,                                /* erase */
+  71,72 GPS,73 };                                           /* versions, exit */
+#undef GPS
+static u32 shown(u32 e){
+  u32 i=e&127; if(e>>7 && B(0x200004fd)!=1) return 0;
+  if(i-1<3) return !B(0x20000525);                         /* sensitivity: Advanced only */
+  if(i==6) return B(0x200004ff)==1;                        /* camera distance: with speed cameras on */
+  if(i-27<10) return B(0x2000052a)==1;                     /* Ka 1 to 10: Ka in segments */
+  if(i==46||i==61) return B(0x2000052b);                   /* with MRCD on */
+  if(i==47) return B(0x20000567)==1;                       /* with Gatso on */
+  if(i==DAY||i==NIGHT) return B(0x200000a8)==5;            /* brightness on Auto */
+  return 1;
+}
+APART __attribute__((used)) u32 nav_hook(u32 cur,u32 next){
+  u32 n=sizeof order, k=0; while(k<n && (order[k]&127)!=cur) k++;
+  if(k==n) return 0;
+  do { if(next) k=k+1<n?k+1:0; else k=k?k-1:n-1; } while(!shown(order[k]));
+  k=order[k]&127; if(k==71) B(0x200000ef)=1; return k;     /* as Uniden's does, before its version page */
 }
 APART static void put(char*p,u32 mhz){ u32 r=mhz-24000; p[0]='2'; p[1]='4'; p[2]='.'; p[3]='0'; p[4]='0'; volatile char*q=p; while(r>=100){ r-=100; q[3]++; } while(r>=10){ r-=10; q[4]++; } p[5]='0'+r; p[6]=0; }
 APART static void ours(u32 it,u32 v){
@@ -181,6 +210,9 @@ APART __attribute__((used)) u32 draw_hook(void){
   u32 it=B(0x200004fc); MENU=1;
   if(it<ITEM) return stock_draw();
   if(it==ITEM){ draw_line("Delete All Auto?"); return 0; }
+  if(it==HELD){
+    char s[16]; u32 n=COUNT; if(n>999) cat(s,"--"); else cat(num(s,n)," of 500"); setting("Lockouts",0,s,-1); return 1;
+  }
   if(it>=S0){
     u32 v=kset();
     ours(it,v);
@@ -211,6 +243,10 @@ APART static void own(u32 it,u32 back){
 APART __attribute__((used)) u32 act_hook(void){
   u32 it=B(0x200000ee), back=BACK; BACK=0; MENU=it<68;
   if(it==ITEM) return 69;                     /* shares the exit path of "Delete All Mute?"; del_hook tells them apart */
+  if(it==HELD) return 255;
+  if(it==41){                                 /* two choices more than Uniden knows */
+    Offer o; u32 k=offer(it,&o,-1); offer(it,&o,(int)(back?k?k-1:o.n-1:k+1<o.n?k+1:0)); B(0x200005f8)=1; if(B(0x20000501)) beep(); return 255;
+  }
   if(it<ITEM){                                /* Uniden only steps forward, so start two places back */
     Offer o; u32 k; if(back && (k=offer(it,&o,-1),o.n>2) && k<o.n) offer(it,&o,(int)(k<2?k+o.n-2:k-2));
     return it;

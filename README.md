@@ -2,13 +2,13 @@
 
 Custom firmware for the **original-hardware Uniden R3**, built on Uniden's own v1.66 (UI 166, DSP 222, GPS 122). It redraws every screen, learns false alerts by itself, and tells you things the stock detector keeps quiet about. The radar chip's code is untouched, so detection range is exactly what Uniden shipped.
 
-**Latest version: [v13](https://github.com/serversathome-personal/r3/releases/latest)**, which shows as 974. 222. 934. See [what changed in each version](CHANGELOG.md), or [get an alert when there is a new one](#get-told-about-new-versions).
+**Latest version: [v14](https://github.com/serversathome-personal/r3/releases/latest)**, which shows as 975. 222. 935. See [what changed in each version](CHANGELOG.md), or [get an alert when there is a new one](#get-told-about-new-versions).
 
 ![The settings wheel](docs/pics/settings-wheel.gif)
 
 **Jump to:** [install it](#install-it) · [the new screens and how to use them](#the-new-screens) · [what else it does](#what-it-does) · [K block settings](#recommended-k-block-settings) · [limits](#limits-to-know-about)
 
-> **Read this first.** This is unofficial and not made or approved by Uniden. A bad flash can brick a detector. **This version (974. 222. 934) has not been confirmed on a real R3 yet.** The one before it (v11) runs on **one** R3. The newest features have only been tested in an emulator. Radar detectors are illegal in some places, including in vehicles in Virginia and Washington, DC. Check your local law.
+> **Read this first.** This is unofficial and not made or approved by Uniden. A bad flash can brick a detector. **This version (975. 222. 935) has not been confirmed on a real R3 yet.** The one before it (v11) runs on **one** R3. The newest features have only been tested in an emulator. Radar detectors are illegal in some places, including in vehicles in Virginia and Washington, DC. Check your local law.
 
 ## Will it work on mine?
 
@@ -29,7 +29,7 @@ The R7, R4, R8 and other models need their own work. Do not flash this on them.
 
 1. On [Uniden's R3 download page](https://www.uniden.info/download/index.cfm?s=R3), download firmware **1.66 dated 11/16/2026** (`R3_20261113.zip`) and the **R Series Tool** for Windows (tested with v2.27).
 2. Open the [firmware builder](https://serversathome-personal.github.io/r3/) and choose the zip. No need to unzip it.
-3. Save `R3_v13.bin`.
+3. Save `R3_v14.bin`.
 
 The builder accepts only that exact Uniden file, and it checks the finished file against the tested version before you can save it.
 
@@ -39,7 +39,7 @@ There is no ready-made firmware here because almost all of it is Uniden's copyri
 
 1. Unplug the detector's power cord. Use only the USB cable, and never disconnect it during an update.
 2. **Rehearse with stock.** Open the R Series Tool, click **Start Update**, tick **Recovery Mode**, and update. If this fails, stop.
-3. Click **Download Files**, open `R3_v13.bin`, and click **Start Download**. The version should read **974. 222. 934**. Restart the detector several times and wait for "GPS Connected".
+3. Click **Download Files**, open `R3_v14.bin`, and click **Start Download**. The version should read **975. 222. 935**. Restart the detector several times and wait for "GPS Connected".
 
 ### 3. Set your K blocks
 
@@ -137,6 +137,32 @@ There is nothing to press. When a second signal is heard, the screen splits by i
 
 Two settings have clearer names: **Left side** is Uniden's "Display", and **Right side** is its "Mode, Time or Scan Display".
 
+### How many lockouts you have
+
+**Lockouts**, right after Auto Learn in the menu, shows how many are saved out of the 500 the detector can hold, learned and hand-saved together. Learning pauses at 480. It needs GPS on, and shows -- until there has been a fix since power-on.
+
+![Lockouts](docs/pics/set-lockouts.png)
+
+### The menu, in a better order
+
+Uniden's menu jumps between subjects. Here related settings sit together, in this order:
+
+| Group | Settings |
+|---|---|
+| Mode | Mode, then X, K and Ka sensitivity in Advanced |
+| What it listens for | X band, K band, K width, Ka band, Ka width, Laser, K POP, Ka POP, MRCD, Gatso |
+| False alarms | K filter, Ka filter, TSF, K blk1 to K blk9 |
+| How it alerts | Priority, All threat, Voice, Ka freq voice, the tones |
+| Quieter | Auto mute, Auto mute vol, Quiet ride |
+| Lockouts | Mute mem, Mute range, Auto learn, Lockouts |
+| Screen | Color, Left side, Right side, Speed unit, Dark mode, Day and Night brightness, Backlight |
+| GPS and cameras | GPS, Speed camera, Speed cam, Redlight cam, RLC Q-Ride, Speed limit, GMT offset, DST |
+| Power | BAT warning, BAT saver, Self test |
+| Erase | Delete all auto, Delete all mute, Delete all user, Factory reset |
+| Info | Ver, DB ver, Exit |
+
+Nothing was removed, and every setting does what it did before. Uniden had two pages both called "K band"; the Wide/Narrow one is now **K width**, and the same for **Ka width**. Vol &minus; from Mode goes straight to Exit.
+
 ### Dark at night, by the sun
 
 With brightness on **Auto**, the screen changes at sunrise and sunset by itself, all year and wherever you drive. It works out the sun from your GPS position, so the time zone and DST settings don't matter. Uniden's Bright time and Dim time are gone from the menu, because nothing needs setting.
@@ -156,10 +182,13 @@ It switches within about 3 minutes of the real sunrise and sunset (5 in Alaska).
 | ![Speed and mode](docs/pics/drive-speed.png) | Left side: Speed. Right side: Mode |
 | ![Speed, compass and time](docs/pics/drive-time.png) | Left side: Spd+Comp. Right side: Time |
 | ![Compass](docs/pics/drive-compass.png) | Left side: Compass. Right side: Mode |
+| ![Compass and voltage](docs/pics/drive-comp-volt.png) | Left side: Compass. Right side: Voltage, so you can see both |
 | ![Voltage](docs/pics/drive-voltage.png) | Left side: Voltage. Right side: Time |
 | ![Altitude](docs/pics/drive-altitude.png) | Left side: Altitude. Right side: Mode |
 | ![Scan](docs/pics/drive-scan.png) | Left side: Speed. Right side: Scan, a light gliding along the bottom while it works |
 | ![Camera](docs/pics/camera.png) | A speed or red light camera ahead. The bar fills as you get closer |
+
+**None** for the right side leaves it empty and centers the left one.
 
 **Color** in the menu recolors all of these. Alert colors stay fixed so a color always means the same band. If you keep the display dark, alerts still light it up as before.
 
@@ -204,7 +233,7 @@ Pass within 120 m of a *learned* lockout on two different days without hearing t
 Unlock a spot by hand (press Mute twice during a muted alert) and that frequency is not relearned within 800 m, until you use Delete All Auto or make about 85 more unlocks.
 
 ### 5. "Delete All Auto?"
-A new menu item, right after "Delete All Mute?" and just before Mute Range and Auto Learn. It clears everything the detector learned by itself and keeps your manual lockouts.
+A new menu item, just before "Delete All Mute?" near the end of the menu. It clears everything the detector learned by itself and keeps your manual lockouts.
 
 ### 6. Six extra K blocks
 K blk4 to K blk9 come right after Uniden's K blk3 in the menu. Each has its own setting:
@@ -273,15 +302,15 @@ The emulator cannot prove how the detector's loader behaves or how it receives r
 Use this to change the K block ranges or to turn off Ka learning. It needs Python 3 and nothing else.
 
 ```
-python3 r3_mod.py R3_v166.222.122_db261110.bin R3_v13.bin
+python3 r3_mod.py R3_v166.222.122_db261110.bin R3_v14.bin
 ```
 
 | File | SHA-256 | Shows as |
 |---|---|---|
 | Uniden's 1.66 | `d356b93a2a86511a2c4baff4fcd1472311764088fa6a0de9e492d2328a5153c3` | 166. 222. 122 |
-| Full | `5634121e0b879ec807c305334bb5bc0355923d4df2be9b04014a90233a27d459` | 974. 222. 934 |
+| Full | `bb828985dcd459d398e5b1046e8a81ce4a2e4fac76d555182a3b640d3811254a` | 975. 222. 935 |
 
-Options: `--no-ka`, `--kblock 5=24.158-24.165` to change a range. Add `--build 15` (then 16, and so on, up to 39) each time you change options, or Uniden's updater sees the same version and skips it.
+Options: `--no-ka`, `--kblock 5=24.158-24.165` to change a range. Add `--build 16` (then 17, and so on, up to 39) each time you change options, or Uniden's updater sees the same version and skips it.
 
 ## What's here
 
