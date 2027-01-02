@@ -307,7 +307,7 @@ typedef struct { u8 it,var,n; signed char base,step; u8 names; } Wheel;
 static const Wheel wheels[]={
   {1,0x37,8,7,-1,PERCENT},{2,0x38,8,7,-1,PERCENT},{3,0x39,8,7,-1,PERCENT},{6,0x66,5,0,1,3},{8,0x36,9,9,5,SPEED},{25,0x19,2,1,-1,5},{37,0x27,2,0,1,7},{38,0x4b,2,0,1,8},{40,0x1b,8,0,1,COLOR},{42,0x2e,5,5,-1,9},{43,0x1c,2,1,-1,10},
   {44,0x44,12,1,1,NUMBER},{45,0x45,12,1,1,NUMBER},{48,0x46,12,1,1,NUMBER},{49,0x47,5,1,1,NUMBER},{50,0x48,12,1,1,NUMBER},{52,0x26,6,0,1,NUMBER},{53,0x50,3,4,-1,11},{56,0x4e,3,4,-1,11},
-  {55,0x4c,9,0,1,CLOCK},{57,0x4d,13,0,1,CLOCK},{58,0x4f,5,4,-1,11},{60,0x31,19,0,5,SPEED},{62,0x1f,12,9,5,SPEED},{63,0x20,25,-12,1,SIGNED} };
+  {55,0x4c,10,0,1,CLOCK},{57,0x4d,14,0,1,CLOCK},{58,0x4f,5,4,-1,11},{60,0x31,19,0,5,SPEED},{62,0x1f,12,9,5,SPEED},{63,0x20,25,-12,1,SIGNED} };
 /* lists of names; the first of each is the title, where Uniden's text does not give one */
 static const char lists[]="Mode\0City\0Advanced\0Highway\n" "Right side\0Mode\0Time\0Scan\n" "\0Off\0On\0Weak\0Mute\n" "\0Auto\0001000 ft\0002000 ft\0002500 ft\0003000 ft\n"
   "\0Auto\000300 m\000600 m\000760 m\000900 m\n" "K band\0Wide\0Narrow\n" "Ka band\0Narrow\0Wide\0Segments\n" "Priority\0Ka\0Signal\n" "\0X K\0X K Ka\n"
@@ -336,7 +336,14 @@ APART static u32 offer(u32 it,Offer*o,int to){
     o->base=(u32)b; if(to>=0) *v=(signed char)(to?(to+b)*st:0); x=*(volatile u8*)v; return x?udiv((u32)x,(u32)st)-(u32)b:0;
   }
   if(it==6 && KMH) o->names=4;
+  u32 sun=0;
+  if(w->names==CLOCK){                            /* the last choice is the sun, kept with our own settings */
+    u32 was=kset(), bit=it==55?1u<<16:1u<<17; sun=was;
+    if(to>=0){ if(to==w->n-1){ sun|=bit; to--; } else sun&=~bit; if(sun!=was){ KSET=sun; set_append(sun,SLOT); } }
+    sun&=bit;
+  }
   if(to>=0){ x=b+st*to; if(it==42 && x>3) x^=1; *v=(signed char)x; }
+  if(sun) return o->n-1;
   x=*v; if(it==42 && x>3) x^=1; return (u32)((x-b)*st);
 }
 APART static void choice(char*s,const Offer*o,u32 k){
@@ -347,7 +354,7 @@ APART static void choice(char*s,const Offer*o,u32 k){
   else if(t==NUMBER) num(s,k+o->base);
   else if(t==SPEED){ if(!k) cat(s,"Off"); else cat(num(s,(k+o->base)*(KMH?10:5)),KMH?" km/h":" mph"); }
   else if(t==SIGNED){ *s++=k<12?'-':'+'; num(s,k<12?12-k:k-12); }
-  else { u32 am=o->n==9; k+=2*am; s=num(s,5+(k>>2)); *s++=':'; cat(pad(s,15*(k&3),2),am?" AM":" PM");      /* 5:30 to 7:30 AM, 5 to 8 PM */ }
+  else { u32 am=o->n==10; if(k==o->n-1){ cat(s,am?"Sunrise":"Sunset"); return; } k+=2*am; s=num(s,5+(k>>2)); *s++=':'; cat(pad(s,15*(k&3),2),am?" AM":" PM");      /* 5:30 to 7:30 AM, 5 to 8 PM */ }
 }
 APART static u32 mix(u32 a,u32 b,u32 f){ u32 c=0; for(int i=16;i>=0;i-=8) c=c<<8|((a>>i&255)*(256-f)+(b>>i&255)*f)>>8; return c; }
 /* the row of choices, with the wheel off/256 of a notch away from choice k */

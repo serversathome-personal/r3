@@ -4,6 +4,12 @@ Find the number your detector showed when you flashed it. Everything above it is
 
 Version numbers that are missing here were test builds and were never published.
 
+## v12: Dark at sunset, bright at sunrise
+
+Shows as **973. 222. 933** · 2027-01-01
+
+- Auto dim can follow the sun: set Bright time to Sunrise and Dim time to Sunset. It uses your GPS position, so it is right all year, and the time zone and DST settings don't matter.
+
 ## v11: Your speed on the laser screen
 
 Shows as **972. 222. 932** · 2026-12-30

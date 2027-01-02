@@ -1,6 +1,8 @@
 /* Every public version, newest first. This one list feeds the web page, CHANGELOG.md and the GitHub release notes.
    Add the new version on top, then run: python3 src/release.py */
 const RELEASES = [
+  {"v": 12, "shows": "973. 222. 933", "date": "2027-01-01", "title": "Dark at sunset, bright at sunrise",
+   "new": ["Auto dim can follow the sun: set Bright time to Sunrise and Dim time to Sunset. It uses your GPS position, so it is right all year, and the time zone and DST settings don't matter."]},
   {"v": 11, "shows": "972. 222. 932", "date": "2026-12-30", "title": "Your speed on the laser screen",
    "new": ["The laser screen shows how fast you were going at the moment of the hit. The number stays put after you brake."]},
   {"v": 10, "shows": "971. 222. 931", "date": "2026-12-30", "title": "New display and settings wheel",

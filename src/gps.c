@@ -233,6 +233,27 @@ __attribute__((used)) u32 list_c(u32 f,u32 i){
 }
 __attribute__((used)) u32 note_c(u32 i){ return (NOTE>>i&1)<<6; }                 /* empty places in the list carry their bit too */
 __attribute__((used)) u32 alt_c(u32 h){ if(NTTL) NTTL--; else NOTE=0; return (h>>14&3)|(SEEN&31)<<2; }
+/* ---- is the sun up? ---- Whole numbers only. Angles are 32-bit, 2^32 = one turn, so they wrap by themselves.
+   The sun's place among the stars, turned by the rotation of the earth to where the car is. */
+static int sn(u32 a){                      /* sine, 16384 = 1 */
+  int z=(int)(a<<2>>18), y; if(a>>30&1) z=16384-z;
+  y=z*z>>14; y=51472-(y*(21024-(y*2320>>14))>>14); y=z*(y>>1)>>14; return a>>31?-y:y;
+}
+#define cs(a) sn((a)+0x40000000u)
+static u32 turn(u32 f){                    /* degrees in floating point to an angle; 1/256 degree is 46603 */
+  u32 s=142-(f>>23&255), v=s>23?0:((f&0x7fffff)|0x800000)>>s; v*=46603u; return f>>31?0-v:v;
+}
+__attribute__((used)) u32 sun_up(void){    /* from sunrise to sunset, the upper edge of the sun at the horizon. Within about 3 minutes of an almanac, 5 in Alaska */
+  static const u16 cum[12]={0,31,59,90,120,151,181,212,243,273,304,334};
+  u32 y=FIX[1], m=(FIX[2]-1u)&15, t=FIX[4]*60u+FIX[5]; if(m>11) m=0;
+  u32 d=y*365u+((y+3u)>>2)+cum[m]+FIX[3]-1u+((m>1 && !(y&3))?1u:0u);      /* since 2000 began */
+  u32 g=0xfde4464eu+d*11758670u+t*8166u, l=0xc7167815u+d*11759232u+t*8166u+(u32)(sn(g)*1394+sn(2*g)*15);
+  u32 h=0x471694e6u+d*11759231u+t*2990782u+turn(*(volatile u32*)(FIX+12)), a=turn(*(volatile u32*)(FIX+8));
+  int q=sn(l), e=cs(a)*((cs(l)*cs(h)+(q*15032>>14)*sn(h))>>14)+sn(a)*(q*6517>>14);
+  return e>-3902515;                       /* -0.833 degrees */
+}
+__attribute__((used)) u32 sun_c(u32 v){ return v|(sun_up()?4:8); }             /* two more spare bits of that message; only filled in with a GPS fix */
+__asm__(".section .text.stub4,\"ax\",%progbits\n.syntax unified\n.thumb\n.global sun_hook\n.thumb_func\nsun_hook:\n adds r0,r0,r1\n push {r4,lr}\n bl sun_c\n ldr r1,=0x200007c4\n pop {r4,pc}\n .pool\n");
 __asm__(".section .text.stub3,\"ax\",%progbits\n.syntax unified\n.thumb\n"
 ".global list_hook\n.thumb_func\nlist_hook:\n mov r1,r5\n push {r4,lr}\n bl list_c\n pop {r4,pc}\n"
 ".global note_hook\n.thumb_func\nnote_hook:\n mov r0,r5\n push {r4,lr}\n bl note_c\n ldr r1,=0x200007c4\n pop {r4,pc}\n .pool\n"

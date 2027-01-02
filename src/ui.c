@@ -28,6 +28,7 @@ typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32;
 #define SEENF H(0x20000e8e)
 #define FRAME ((volatile u8*)0x20000249)     /* the GPS chip's once-a-second status message, from its third byte */
 #define SLOT ((void*)0x2000013c)     /* settings slot stock R3 firmware sets up but never uses */
+#define SUN B(0x20000eda)            /* what the GPS chip last said: 1 up, 2 down, 0 nothing yet */
 #define KEY 0x2a500000u              /* marks the word as ours; anything else reads as "all Off" */
 #define ITEM 74
 #define NK 6
@@ -38,7 +39,7 @@ enum { OFF, ON, WEAK, MUTE };
 __attribute__((section(".text.entry"),used)) const volatile u16 kblocks[2*NK]={0};
 __attribute__((used)) const volatile u32 learn_bands=0x17;
 
-/* two bits per block, then bits 12-13 mute range, 14-15 days to learn (3 = off); 0 is the default for each. RAM copy is read back from the settings page whenever it does not carry the key (power-up). */
+/* two bits per block, then bits 12-13 mute range, 14-15 days to learn (3 = off), 16 bright at sunrise, 17 dim at sunset; 0 is the default for each. RAM copy is read back from the settings page whenever it does not carry the key (power-up). */
 static u32 kset(void){
   u32 v=KSET;
   if((v&0xfff00000u)!=KEY){ v=set_read(SLOT); if((v&0xfff00000u)!=KEY) v=KEY; KSET=v; }
@@ -85,6 +86,18 @@ typedef struct { u16 f; u8 ty,lvl,raw,mute; u16 age; } Sig;
 static u32 apart(u32 a,u32 b){ return a>b?a-b:b-a; }
 __attribute__((noinline)) static u32 near(u32 a,u32 b){ return apart(a,b)<=(a<30000?20u:40u); }
 #include "screen.c"
+
+/* Auto dim asks for the brightness level at this time of day. With Sunrise or Sunset chosen, the GPS chip's word on the sun
+   stands in for the clock; until it has given one, Uniden's own times count (7:30 AM and 8 PM) */
+APART __attribute__((used)) u32 dim_hook(u32 h,u32 m){
+  if(B(0x200004fe)!=1){ SUN=0; return F(u32(*)(u32,u32),0xd7dc)(h,m); }      /* GPS off: bright, as ever */
+  u32 v=kset()>>16&3, s=FRAME[9]>>2&3, day; if(!s || B(0x2000026e)!=1) s=SUN; SUN=(u8)s; day=s==1;       /* no fix: as it last was */
+  if(v && s && (v==3 || h<24)){
+    if(v!=3 && !(v&(h<12?1:2))){ u32 t=h*60+m; day=h<12?t>=W(0x20000554):t<W(0x20000558); }
+    h=day?12:0; m=0;
+  }
+  return F(u32(*)(u32,u32),0xd7dc)(h,m);
+}
 
 /* Uniden reads the Mute button here. While "Drop mute?" is up, the press is an answer and goes no further */
 APART __attribute__((used)) u32 mute_hook(void){
@@ -197,6 +210,9 @@ APART static void own(u32 it,u32 back){
 APART __attribute__((used)) u32 act_hook(void){
   u32 it=B(0x200000ee), back=BACK; BACK=0; MENU=it<68;
   if(it==ITEM) return 69;                     /* shares the exit path of "Delete All Mute?"; del_hook tells them apart */
+  if(it==55 || it==57){                       /* these have one choice more than Uniden knows */
+    Offer o; u32 k=offer(it,&o,-1); offer(it,&o,(int)(back?k?k-1:o.n-1:k+1<o.n?k+1:0)); B(0x200005f8)=1; if(B(0x20000501)) beep(); return 255;      /* redraw even if Uniden's own text stays the same */
+  }
   if(it<ITEM){                                /* Uniden only steps forward, so start two places back */
     Offer o; u32 k; if(back && (k=offer(it,&o,-1),o.n>2) && k<o.n) offer(it,&o,(int)(k<2?k+o.n-2:k-2));
     return it;
