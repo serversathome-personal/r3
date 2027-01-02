@@ -175,6 +175,14 @@ With brightness on **Auto**, the screen changes at sunrise and sunset by itself,
 
 It switches within about 3 minutes of the real sunrise and sunset (5 in Alaska). At night the screen stays bright after power-on until GPS has a fix.
 
+### The clock: leave DST on all year
+
+Set **GMT offset** to your standard (winter) time and turn **DST** on once: -5 for Eastern, -6 Central, -7 Mountain, -8 Pacific. Then leave both alone.
+
+With DST on, Uniden's own code checks the date and adds the hour only from the second Sunday in March to the first Sunday in November. Turned off, the clock stays on standard time and runs an hour slow all summer. If your area doesn't change its clocks, like most of Arizona, leave DST off. The dates are the US ones, so they won't match other countries.
+
+These two settings only change the clock on the screen. Alerts, lockouts and the sunrise and sunset brightness don't use them. This is how stock firmware works too; it was checked by running dates through the year in the emulator.
+
 ### Driving
 
 | Screen | Settings |
