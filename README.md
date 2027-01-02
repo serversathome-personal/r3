@@ -8,7 +8,7 @@ Custom firmware for the **original-hardware Uniden R3**, built on Uniden's own v
 
 **Jump to:** [install it](#install-it) · [the new screens and how to use them](#the-new-screens) · [what else it does](#what-it-does) · [K block settings](#recommended-k-block-settings) · [limits](#limits-to-know-about)
 
-> **Read this first.** This is unofficial and not made or approved by Uniden. A bad flash can brick a detector. **This version (975. 222. 935) has not been confirmed on a real R3 yet.** The one before it (v11) runs on **one** R3. The newest features have only been tested in an emulator. Radar detectors are illegal in some places, including in vehicles in Virginia and Washington, DC. Check your local law.
+> **Read this first.** This is unofficial and not made or approved by Uniden. A bad flash can brick a detector. **This version (v14, 975. 222. 935) runs on one real R3**, the author's. Features that need the right moment on the road have only been tested in an emulator so far. Radar detectors are illegal in some places, including in vehicles in Virginia and Washington, DC. Check your local law.
 
 ## Will it work on mine?
 
@@ -290,7 +290,7 @@ All nine blocks. K blk1 to K blk3 are Uniden's own, and their ranges here were r
 
 - In an emulator that runs the real main-chip and GPS-chip programs together: every block in every mode, learning, unlearning, unlocking, power cuts, menu order, factory reset, alert speed against stock, two signals at every strength, every choice of every setting in both directions against Uniden's own text, and random driving with button presses.
 - Through the update tool's own decompiled file checks.
-- On one real R3: v11 flashes, starts and works. The current version has not been on one yet, and the features that need the right moment on the road (two signals at once, "past usual", "Drop mute?", mutes ending at the circle, your speed on the laser screen, dimming by the sun, and automatic learning, which takes days of driving) have only been tested in the emulator so far.
+- On one real R3: this version (v14) flashes, starts and runs. The features that need the right moment on the road (two signals at once, "past usual", "Drop mute?", mutes ending at the circle, your speed on the laser screen, dimming by the sun, and automatic learning, which takes days of driving) have only been tested in the emulator so far.
 
 The emulator cannot prove how the detector's loader behaves or how it receives real radar.
 
